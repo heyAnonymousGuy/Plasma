@@ -9,13 +9,28 @@ runtime (Yenk Productions), shipped as a single Luau file.
 
 ## Load
 
-Host `Plasma.lua` anywhere raw, then in your executor:
+In an executor injected into **RIVALS** (not Roblox Studio):
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/heyAnonymousGuy/Plasma/main/Plasma.lua"))()
 ```
 
-Or paste the whole file into the executor and run it.
+Recommended — the diagnostic loader names the missing capability instead of a
+bare `attempt to call a nil value`:
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/heyAnonymousGuy/Plasma/main/loader.lua"))()
+```
+
+Or paste the whole `Plasma.lua` file into the executor and run it.
+
+## Troubleshooting
+
+- `attempt to call a nil value` at line 1 → the loader's `HttpGet` or
+  `loadstring` is missing. Studio has no `HttpGet` at all; this only runs
+  injected into the game. Use `loader.lua` for a named reason.
+- `This script only supports RIVALS` → you are in the wrong experience.
+- Nothing appears → menu is hidden (`Silent Execute`); press `RightControl`.
 
 ## UI
 
