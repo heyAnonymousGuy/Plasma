@@ -56,6 +56,10 @@ config profiles (Legit / Rage), keybind states and the UI settings panel.
 
 ## Verified
 
-- `luau-compile --null` — clean (46 KLOC → 1342 KB bytecode, exit 0).
+- `luau-compile --null` and `-O2 --null` — clean (46 KLOC → 1361 KB bytecode, exit 0).
+- Register limit fix: the RIVALS runtime function held 176 locals in one scope
+  (`exceeded limit 200` on some executors). 137 long-lived locals were moved
+  into one `__PlasmaRegs` table, peak per-function locals now 130.
+
 - Live RIVALS behaviour not run-tested here; the feature runtime is the original
   open-source base, only branding, theme and the watermark layer are new.

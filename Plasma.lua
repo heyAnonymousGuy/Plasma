@@ -17587,10 +17587,11 @@ local AutoShowConfig = ScriptPaths.ensure_auto_show_file()
 ErrorReporter.set_game(GameName)
 
     if GameId == Games['RIVALS'].ID and Games['RIVALS'].State then
+        local __PlasmaRegs = {}
 
-            local ConnectionRegistry = RequireSharedModule('connection_registry')
-            local UISettings = RequireSharedModule('ui_settings')
-            local GameBootstrap = RequireSharedModule('game_bootstrap')
+            __PlasmaRegs.ConnectionRegistry = RequireSharedModule('connection_registry')
+            __PlasmaRegs.UISettings = RequireSharedModule('ui_settings')
+            __PlasmaRegs.GameBootstrap = RequireSharedModule('game_bootstrap')
 
             -- Services
             local Players = game:GetService('Players')
@@ -17602,8 +17603,8 @@ ErrorReporter.set_game(GameName)
 
             -- Player refs
             local LP = Players.LocalPlayer
-            local CurrentRivalsPlace = game['Place' .. 'Id']
-            local RIVALS_SHARED_MATCH_PLACE = 129604661913557
+            __PlasmaRegs.CurrentRivalsPlace = game['Place' .. 'Id']
+            __PlasmaRegs.RIVALS_SHARED_MATCH_PLACE = 129604661913557
             local AimbotInputState = {
                 LeftMouse = false,
                 RightMouse = false,
@@ -17621,21 +17622,21 @@ ErrorReporter.set_game(GameName)
                 if UserInputService:GetFocusedTextBox() ~= nil then return true end
                 return false
             end
-            local AimbotTriggerbotLastShotAt = 0
-            local MeleeFastFire = { Enabled = true, IntervalSec = 0, LastShotAt = 0, RagebotStuds = 10, AttackMaxStuds = 15 }
-            local AimbotVisibilityCache = setmetatable({}, { __mode = 'k' })
-            local AIMBOT_VISIBLE_CACHE_WINDOW = 1 / 30
-            local ESP_HIDDEN_CACHE_WINDOW = 1 / 30
-            local AIMBOT_HIDDEN_CACHE_WINDOW = 1 / 60
-            local TRIGGERBOT_HIDDEN_CACHE_WINDOW = 0
+            __PlasmaRegs.AimbotTriggerbotLastShotAt = 0
+            __PlasmaRegs.MeleeFastFire = { Enabled = true, IntervalSec = 0, LastShotAt = 0, RagebotStuds = 10, AttackMaxStuds = 15 }
+            __PlasmaRegs.AimbotVisibilityCache = setmetatable({}, { __mode = 'k' })
+            __PlasmaRegs.AIMBOT_VISIBLE_CACHE_WINDOW = 1 / 30
+            __PlasmaRegs.ESP_HIDDEN_CACHE_WINDOW = 1 / 30
+            __PlasmaRegs.AIMBOT_HIDDEN_CACHE_WINDOW = 1 / 60
+            __PlasmaRegs.TRIGGERBOT_HIDDEN_CACHE_WINDOW = 0
             -- Off-screen targets (Ignore FOV only) must always rank behind every
             -- on-screen target; screen distances are pixels (<1e4), so 1e6 keeps
             -- the two bands disjoint while worldDistance still breaks ties.
-            local AIMBOT_OFFSCREEN_SELECTION_PENALTY = 1e6
-            local ESP_VISIBILITY_CACHE_PROFILE = {
+            __PlasmaRegs.AIMBOT_OFFSCREEN_SELECTION_PENALTY = 1e6
+            __PlasmaRegs.ESP_VISIBILITY_CACHE_PROFILE = {
                 Id = 'ESP',
-                HiddenWindow = ESP_HIDDEN_CACHE_WINDOW,
-                VisibleWindow = AIMBOT_VISIBLE_CACHE_WINDOW,
+                HiddenWindow = __PlasmaRegs.ESP_HIDDEN_CACHE_WINDOW,
+                VisibleWindow = __PlasmaRegs.AIMBOT_VISIBLE_CACHE_WINDOW,
             }
             -- VisibleWindow stays 0 on aim/trigger profiles: a shot must never fire
             -- from a stale-visible verdict (ce2b135, 19e16b2). The AIMBOT hidden
@@ -17644,17 +17645,17 @@ ErrorReporter.set_game(GameName)
             -- shot, it just stops camera aim / continuous aim / the silent hook from
             -- re-raycasting every occluded player (~13 rays each) several times per
             -- frame. TRIGGERBOT keeps hidden=0 by original design (instant peek fire).
-            local AIMBOT_VISIBILITY_CACHE_PROFILE = {
+            __PlasmaRegs.AIMBOT_VISIBILITY_CACHE_PROFILE = {
                 Id = 'AIMBOT',
-                HiddenWindow = AIMBOT_HIDDEN_CACHE_WINDOW,
+                HiddenWindow = __PlasmaRegs.AIMBOT_HIDDEN_CACHE_WINDOW,
                 VisibleWindow = 0,
             }
-            local TRIGGERBOT_VISIBILITY_CACHE_PROFILE = {
+            __PlasmaRegs.TRIGGERBOT_VISIBILITY_CACHE_PROFILE = {
                 Id = 'TRIGGERBOT',
-                HiddenWindow = TRIGGERBOT_HIDDEN_CACHE_WINDOW,
+                HiddenWindow = __PlasmaRegs.TRIGGERBOT_HIDDEN_CACHE_WINDOW,
                 VisibleWindow = 0,
             }
-            local AimbotSilentState = {
+            __PlasmaRegs.AimbotSilentState = {
                 Item = nil,
                 LastShot = nil,
                 LastShotChangedAt = 0,
@@ -17664,7 +17665,7 @@ ErrorReporter.set_game(GameName)
                 HookTargetCapturedAt = 0,
                 ShotPrimeDepth = 0,
             }
-            local AimbotSilentConnections = {
+            __PlasmaRegs.AimbotSilentConnections = {
                 Shot = nil,
                 ProjectileShot = nil,
                 HookedItem = nil,
@@ -17678,45 +17679,45 @@ ErrorReporter.set_game(GameName)
                 CameraAimRandomTarget = nil,
                 CameraAimRandomPart = nil,
             }
-            local AimbotStatusNotification = nil
-            local AimbotStatusKey = nil
-            local AimbotStatusDescription = nil
-            local RuntimeIssueNotification = nil
-            local RuntimeIssueDescription = nil
-            local RuntimeIssueReportedAt = {}
-            local RuntimeIssueNotificationUnavailable = false
-            local RIVALS_RUNTIME_ERROR_DEDUPE_WINDOW = 2
+            __PlasmaRegs.AimbotStatusNotification = nil
+            __PlasmaRegs.AimbotStatusKey = nil
+            __PlasmaRegs.AimbotStatusDescription = nil
+            __PlasmaRegs.RuntimeIssueNotification = nil
+            __PlasmaRegs.RuntimeIssueDescription = nil
+            __PlasmaRegs.RuntimeIssueReportedAt = {}
+            __PlasmaRegs.RuntimeIssueNotificationUnavailable = false
+            __PlasmaRegs.RIVALS_RUNTIME_ERROR_DEDUPE_WINDOW = 2
             local UpdateRivalsPickupFeatures
 
-            local function DestroyRuntimeIssueNotification()
-                if RuntimeIssueNotification and type(RuntimeIssueNotification.Destroy) == 'function' then
+            __PlasmaRegs.DestroyRuntimeIssueNotification = function()
+                if __PlasmaRegs.RuntimeIssueNotification and type(__PlasmaRegs.RuntimeIssueNotification.Destroy) == 'function' then
                     pcall(function()
-                        RuntimeIssueNotification:Destroy()
+                        __PlasmaRegs.RuntimeIssueNotification:Destroy()
                     end)
-                elseif RuntimeIssueNotification and type(RuntimeIssueNotification.Remove) == 'function' then
+                elseif __PlasmaRegs.RuntimeIssueNotification and type(__PlasmaRegs.RuntimeIssueNotification.Remove) == 'function' then
                     pcall(function()
-                        RuntimeIssueNotification:Remove()
+                        __PlasmaRegs.RuntimeIssueNotification:Remove()
                     end)
                 end
 
-                RuntimeIssueNotification = nil
-                RuntimeIssueDescription = nil
-                RuntimeIssueNotificationUnavailable = false
+                __PlasmaRegs.RuntimeIssueNotification = nil
+                __PlasmaRegs.RuntimeIssueDescription = nil
+                __PlasmaRegs.RuntimeIssueNotificationUnavailable = false
             end
 
-            local function TryShowRivalsRuntimeIssueNotification(description)
-                if RuntimeIssueNotificationUnavailable or not Library or type(Library.Notify) ~= 'function' then
+            __PlasmaRegs.TryShowRivalsRuntimeIssueNotification = function(description)
+                if __PlasmaRegs.RuntimeIssueNotificationUnavailable or not Library or type(Library.Notify) ~= 'function' then
                     return
                 end
 
-                if RuntimeIssueNotification then
-                    if RuntimeIssueDescription ~= description then
+                if __PlasmaRegs.RuntimeIssueNotification then
+                    if __PlasmaRegs.RuntimeIssueDescription ~= description then
                         local ok = pcall(function()
-                            RuntimeIssueNotification:ChangeDescription(description)
+                            __PlasmaRegs.RuntimeIssueNotification:ChangeDescription(description)
                         end)
                         if not ok then
-                            RuntimeIssueNotification = nil
-                            RuntimeIssueNotificationUnavailable = true
+                            __PlasmaRegs.RuntimeIssueNotification = nil
+                            __PlasmaRegs.RuntimeIssueNotificationUnavailable = true
                         end
                     end
                     return
@@ -17730,26 +17731,26 @@ ErrorReporter.set_game(GameName)
                     })
                 end)
                 if ok then
-                    RuntimeIssueNotification = notification
+                    __PlasmaRegs.RuntimeIssueNotification = notification
                 else
-                    RuntimeIssueNotification = nil
-                    RuntimeIssueNotificationUnavailable = true
+                    __PlasmaRegs.RuntimeIssueNotification = nil
+                    __PlasmaRegs.RuntimeIssueNotificationUnavailable = true
                 end
             end
 
-            local function ReportRivalsRuntimeIssue(feature, tracebackMessage)
+            __PlasmaRegs.ReportRivalsRuntimeIssue = function(feature, tracebackMessage)
                 local tracebackText = tostring(tracebackMessage or 'Unknown error')
                 local errorMessage = tracebackText:match('([^\n]+)') or tracebackText
                 local description = string.format('%s: %s', tostring(feature or 'runtime'), errorMessage)
                 local now = tick()
-                local lastReportedAt = RuntimeIssueReportedAt[description]
-                if lastReportedAt and (now - lastReportedAt) < RIVALS_RUNTIME_ERROR_DEDUPE_WINDOW then
+                local lastReportedAt = __PlasmaRegs.RuntimeIssueReportedAt[description]
+                if lastReportedAt and (now - lastReportedAt) < __PlasmaRegs.RIVALS_RUNTIME_ERROR_DEDUPE_WINDOW then
                     return
                 end
-                RuntimeIssueReportedAt[description] = now
+                __PlasmaRegs.RuntimeIssueReportedAt[description] = now
 
-                TryShowRivalsRuntimeIssueNotification(description)
-                RuntimeIssueDescription = description
+                __PlasmaRegs.TryShowRivalsRuntimeIssueNotification(description)
+                __PlasmaRegs.RuntimeIssueDescription = description
 
                 if ErrorReporter and type(ErrorReporter.report) == 'function' then
                     pcall(function()
@@ -17758,7 +17759,7 @@ ErrorReporter.set_game(GameName)
                 end
             end
 
-            local function GuardRivalsCallback(feature, callback)
+            __PlasmaRegs.GuardRivalsCallback = function(feature, callback)
                 return function(...)
                     local args = table.pack(...)
                     local ok, result = xpcall(function()
@@ -17767,7 +17768,7 @@ ErrorReporter.set_game(GameName)
                         return debug.traceback(string.format('[%s] %s', tostring(feature), tostring(err)), 2)
                     end)
                     if not ok then
-                        ReportRivalsRuntimeIssue(feature, result)
+                        __PlasmaRegs.ReportRivalsRuntimeIssue(feature, result)
                         return nil
                     end
                     return result
@@ -17787,7 +17788,7 @@ ErrorReporter.set_game(GameName)
                 return Humanoid ~= nil and HumanoidRootPart ~= nil
             end
 
-            local function IsAimbotCameraBoundToLocalCharacter(camera)
+            __PlasmaRegs.IsAimbotCameraBoundToLocalCharacter = function(camera)
                 if not camera or not Char or LP.Character ~= Char then
                     return false
                 end
@@ -17800,7 +17801,7 @@ ErrorReporter.set_game(GameName)
                 return subject == Char or subject:IsDescendantOf(Char)
             end
 
-            local function IsAimbotCameraReady()
+            __PlasmaRegs.IsAimbotCameraReady = function()
                 local camera = Workspace.CurrentCamera
                 if not camera then
                     return false
@@ -17818,7 +17819,7 @@ ErrorReporter.set_game(GameName)
                     return false
                 end
 
-                if not IsAimbotCameraBoundToLocalCharacter(camera) then
+                if not __PlasmaRegs.IsAimbotCameraBoundToLocalCharacter(camera) then
                     return false
                 end
 
@@ -17833,13 +17834,13 @@ ErrorReporter.set_game(GameName)
             local EnumLibrary = nil
             local FighterController = nil
             local EnemyController = nil
-            local ReplicatedStateReady = false
-            local ReplicatedStateBootStarted = false
-            local WeaponInfoCache = {}
-            local WeaponInfoConnections = {}
-            local WeaponInfoTrackingConnected = false
-            local WeaponInfoTrackingRetryPending = false
-            local TrackedFightersByPlayer = {}
+            __PlasmaRegs.ReplicatedStateReady = false
+            __PlasmaRegs.ReplicatedStateBootStarted = false
+            __PlasmaRegs.WeaponInfoCache = {}
+            __PlasmaRegs.WeaponInfoConnections = {}
+            __PlasmaRegs.WeaponInfoTrackingConnected = false
+            __PlasmaRegs.WeaponInfoTrackingRetryPending = false
+            __PlasmaRegs.TrackedFightersByPlayer = {}
             local FighterDataCache = {
                 Cache = {},
                 Connections = {},
@@ -17857,16 +17858,16 @@ ErrorReporter.set_game(GameName)
                     Seeded = false,
                 },
             }
-            local TrackedRangeTargets = {}
-            local TrackedPracticeDummies = {}
-            local TrackedEnemies = setmetatable({}, { __mode = 'k' })
-            local AimbotPlayerTrackingConnected = false
-            local AimbotEnemyTrackingConnected = false
-            local LocalFighterController = nil
+            __PlasmaRegs.TrackedRangeTargets = {}
+            __PlasmaRegs.TrackedPracticeDummies = {}
+            __PlasmaRegs.TrackedEnemies = setmetatable({}, { __mode = 'k' })
+            __PlasmaRegs.AimbotPlayerTrackingConnected = false
+            __PlasmaRegs.AimbotEnemyTrackingConnected = false
+            __PlasmaRegs.LocalFighterController = nil
             local Connections = nil
-            local DEFAULT_ESP_MAX_DISTANCE = 1000
-            local DEFAULT_ESP_TEXT_SIZE = 16
-            local PLAYER_CARD_THEME = {
+            __PlasmaRegs.DEFAULT_ESP_MAX_DISTANCE = 1000
+            __PlasmaRegs.DEFAULT_ESP_TEXT_SIZE = 16
+            __PlasmaRegs.PLAYER_CARD_THEME = {
                 HorizontalBarWidth = 48,
                 HorizontalBarOffsetY = 0,
                 HorizontalBarTextPadding = 0,
@@ -17898,7 +17899,7 @@ ErrorReporter.set_game(GameName)
                 LookLineTransparency = 0.42,
                 ThrowableTextTransparency = 0.95,
             }
-            PLAYER_CARD_THEME.Classic = {
+            __PlasmaRegs.PLAYER_CARD_THEME.Classic = {
                 BoxOutlineColor = Color3.fromRGB(4, 5, 7),
                 BoxOutlineTransparency = 0.82,
                 BoxOutlineThickness = 3,
@@ -17910,14 +17911,14 @@ ErrorReporter.set_game(GameName)
                 SmoothSpeed = 24,
                 ReactiveLowColor = Color3.new(1, 1, 1),
             }
-            local AimbotFovCircle = Drawing.new('Circle')
-            AimbotFovCircle.Filled = false
-            AimbotFovCircle.NumSides = 48
-            AimbotFovCircle.Thickness = 1.5
-            AimbotFovCircle.Transparency = 0.72
-            AimbotFovCircle.Color = Color3.fromRGB(255, 70, 70)
-            AimbotFovCircle.Visible = false
-            local MODEL_BOUNDS_SIGNS = {-1, 1}
+            __PlasmaRegs.AimbotFovCircle = Drawing.new('Circle')
+            __PlasmaRegs.AimbotFovCircle.Filled = false
+            __PlasmaRegs.AimbotFovCircle.NumSides = 48
+            __PlasmaRegs.AimbotFovCircle.Thickness = 1.5
+            __PlasmaRegs.AimbotFovCircle.Transparency = 0.72
+            __PlasmaRegs.AimbotFovCircle.Color = Color3.fromRGB(255, 70, 70)
+            __PlasmaRegs.AimbotFovCircle.Visible = false
+            __PlasmaRegs.MODEL_BOUNDS_SIGNS = {-1, 1}
             -- Declared before RivalsModsState so its functions (RefreshViewmodelEffects,
             -- RestoreClientModifiers) capture this local, not a nil global. Populated below.
             local RivalsRuntimeBridge = {}
@@ -17967,7 +17968,7 @@ ErrorReporter.set_game(GameName)
                 OriginalGunEquip = nil,
             }
 
-            local function BlendColor(color, target, alpha)
+            __PlasmaRegs.BlendColor = function(color, target, alpha)
                 return Color3.new(
                     color.R + ((target.R - color.R) * alpha),
                     color.G + ((target.G - color.G) * alpha),
@@ -17975,7 +17976,7 @@ ErrorReporter.set_game(GameName)
                 )
             end
 
-            local function CreateRoundedRect()
+            __PlasmaRegs.CreateRoundedRect = function()
                 local rect = {
                     horizontal = Drawing.new('Square'),
                     vertical = Drawing.new('Square'),
@@ -18000,7 +18001,7 @@ ErrorReporter.set_game(GameName)
                 return rect
             end
 
-            local function HideRoundedRect(rect)
+            __PlasmaRegs.HideRoundedRect = function(rect)
                 rect.horizontal.Visible = false
                 rect.vertical.Visible = false
                 rect.tl.Visible = false
@@ -18009,7 +18010,7 @@ ErrorReporter.set_game(GameName)
                 rect.br.Visible = false
             end
 
-            local function RemoveRoundedRect(rect)
+            __PlasmaRegs.RemoveRoundedRect = function(rect)
                 pcall(function() rect.horizontal:Remove() end)
                 pcall(function() rect.vertical:Remove() end)
                 pcall(function() rect.tl:Remove() end)
@@ -18018,7 +18019,7 @@ ErrorReporter.set_game(GameName)
                 pcall(function() rect.br:Remove() end)
             end
 
-            local function CreateArrowIndicator()
+            __PlasmaRegs.CreateArrowIndicator = function()
                 local arrow = {
                     left = Drawing.new('Line'),
                     right = Drawing.new('Line'),
@@ -18027,37 +18028,37 @@ ErrorReporter.set_game(GameName)
 
                 for _, key in ipairs({'left', 'right', 'base'}) do
                     local segment = arrow[key]
-                    segment.Thickness = PLAYER_CARD_THEME.ArrowThickness
-                    segment.Transparency = PLAYER_CARD_THEME.ArrowTransparency
+                    segment.Thickness = __PlasmaRegs.PLAYER_CARD_THEME.ArrowThickness
+                    segment.Transparency = __PlasmaRegs.PLAYER_CARD_THEME.ArrowTransparency
                     segment.Visible = false
                 end
 
                 return arrow
             end
 
-            local function HideArrowIndicator(arrow)
+            __PlasmaRegs.HideArrowIndicator = function(arrow)
                 arrow.left.Visible = false
                 arrow.right.Visible = false
                 arrow.base.Visible = false
             end
 
-            local function RemoveArrowIndicator(arrow)
+            __PlasmaRegs.RemoveArrowIndicator = function(arrow)
                 pcall(function() arrow.left:Remove() end)
                 pcall(function() arrow.right:Remove() end)
                 pcall(function() arrow.base:Remove() end)
             end
 
-            local function DrawArrowIndicator(arrow, center, direction, color, scale)
+            __PlasmaRegs.DrawArrowIndicator = function(arrow, center, direction, color, scale)
                 local magnitude = direction.Magnitude
                 if magnitude <= 0 then
-                    HideArrowIndicator(arrow)
+                    __PlasmaRegs.HideArrowIndicator(arrow)
                     return
                 end
 
                 scale = scale or 1
-                local arrowLength = PLAYER_CARD_THEME.ArrowLength * scale
-                local arrowWidth = PLAYER_CARD_THEME.ArrowWidth * scale
-                local arrowThickness = math.max(PLAYER_CARD_THEME.ArrowThickness * scale, 1)
+                local arrowLength = __PlasmaRegs.PLAYER_CARD_THEME.ArrowLength * scale
+                local arrowWidth = __PlasmaRegs.PLAYER_CARD_THEME.ArrowWidth * scale
+                local arrowThickness = math.max(__PlasmaRegs.PLAYER_CARD_THEME.ArrowThickness * scale, 1)
 
                 local forward = direction / magnitude
                 local right = Vector2.new(-forward.Y, forward.X)
@@ -18081,14 +18082,14 @@ ErrorReporter.set_game(GameName)
                 end
             end
 
-            local function SetDrawingVisible(drawable, visible)
+            __PlasmaRegs.SetDrawingVisible = function(drawable, visible)
                 if drawable.Visible ~= visible then
                     drawable.Visible = visible
                 end
             end
 
-            local function SetDrawingTextState(drawable, visible, textValue, textSize, centered, color, font)
-                SetDrawingVisible(drawable, visible)
+            __PlasmaRegs.SetDrawingTextState = function(drawable, visible, textValue, textSize, centered, color, font)
+                __PlasmaRegs.SetDrawingVisible(drawable, visible)
                 if not visible then
                     return
                 end
@@ -18111,9 +18112,9 @@ ErrorReporter.set_game(GameName)
                 end
             end
 
-            local function SetRoundedRect(rect, x, y, width, height, radius, color, transparency)
+            __PlasmaRegs.SetRoundedRect = function(rect, x, y, width, height, radius, color, transparency)
                 if width <= 0 or height <= 0 then
-                    HideRoundedRect(rect)
+                    __PlasmaRegs.HideRoundedRect(rect)
                     return
                 end
 
@@ -18188,12 +18189,12 @@ ErrorReporter.set_game(GameName)
                 return PlayerDataController
             end
 
-            local function IsPlayerDataControllerReady()
+            __PlasmaRegs.IsPlayerDataControllerReady = function()
                 local playerDataController = ResolvePlayerDataController()
                 return playerDataController ~= nil and playerDataController.CurrentData ~= nil
             end
 
-            local function ResolveEnumLibrary()
+            __PlasmaRegs.ResolveEnumLibrary = function()
                 if EnumLibrary then
                     return EnumLibrary
                 end
@@ -18211,19 +18212,19 @@ ErrorReporter.set_game(GameName)
                 return EnumLibrary
             end
 
-            local function BeginReplicatedStateBoot()
-                if ReplicatedStateBootStarted then
+            __PlasmaRegs.BeginReplicatedStateBoot = function()
+                if __PlasmaRegs.ReplicatedStateBootStarted then
                     return
                 end
 
-                ReplicatedStateBootStarted = true
+                __PlasmaRegs.ReplicatedStateBootStarted = true
 
-                task.spawn(GuardRivalsCallback('ReplicatedStateBoot', function()
+                task.spawn(__PlasmaRegs.GuardRivalsCallback('ReplicatedStateBoot', function()
                     -- EnumLibrary is populated by the game's external enum builder.
                     -- Requiring any PlayerScripts controller before that builder has
                     -- finished starts ReplicatedController with an incomplete
                     -- _from_enum table and makes FromEnum assert on valid tokens.
-                    local enumLibrary = ResolveEnumLibrary()
+                    local enumLibrary = __PlasmaRegs.ResolveEnumLibrary()
                     if not enumLibrary then
                         return
                     end
@@ -18241,12 +18242,12 @@ ErrorReporter.set_game(GameName)
 
                     if type(playerDataController.WaitUntilLoaded) == 'function' then
                         playerDataController:WaitUntilLoaded()
-                    elseif not IsPlayerDataControllerReady() then
+                    elseif not __PlasmaRegs.IsPlayerDataControllerReady() then
                         return
                     end
 
                     task.wait(2)
-                    ReplicatedStateReady = true
+                    __PlasmaRegs.ReplicatedStateReady = true
 
                     local state = RivalsModsState
                     if state.PendingEnsureHooks and type(RivalsModsState.EnsureHooks) == 'function' then
@@ -18255,18 +18256,18 @@ ErrorReporter.set_game(GameName)
                 end))
             end
 
-            local function IsReplicatedStateReady()
-                BeginReplicatedStateBoot()
-                return ReplicatedStateReady
+            __PlasmaRegs.IsReplicatedStateReady = function()
+                __PlasmaRegs.BeginReplicatedStateBoot()
+                return __PlasmaRegs.ReplicatedStateReady
             end
 
-            local function ResolveFighterController()
+            __PlasmaRegs.ResolveFighterController = function()
                 if FighterController then
                     return FighterController
                 end
 
-                if not ReplicatedStateReady then
-                    BeginReplicatedStateBoot()
+                if not __PlasmaRegs.ReplicatedStateReady then
+                    __PlasmaRegs.BeginReplicatedStateBoot()
                     return nil
                 end
 
@@ -18286,13 +18287,13 @@ ErrorReporter.set_game(GameName)
                 return FighterController
             end
 
-            local function ResolveEnemyController()
+            __PlasmaRegs.ResolveEnemyController = function()
                 if EnemyController then
                     return EnemyController
                 end
 
-                if not ReplicatedStateReady then
-                    BeginReplicatedStateBoot()
+                if not __PlasmaRegs.ReplicatedStateReady then
+                    __PlasmaRegs.BeginReplicatedStateBoot()
                     return nil
                 end
 
@@ -18312,7 +18313,7 @@ ErrorReporter.set_game(GameName)
                 return EnemyController
             end
 
-            local function ReadItemValue(item, key)
+            __PlasmaRegs.ReadItemValue = function(item, key)
                 if not item or type(item.Get) ~= 'function' then
                     return nil
                 end
@@ -18325,8 +18326,8 @@ ErrorReporter.set_game(GameName)
                 return value
             end
 
-            local function ResolveLocalFighter()
-                local fighterController = ResolveFighterController()
+            __PlasmaRegs.ResolveLocalFighter = function()
+                local fighterController = __PlasmaRegs.ResolveFighterController()
                 if not fighterController then
                     return nil
                 end
@@ -18354,7 +18355,7 @@ ErrorReporter.set_game(GameName)
                 return nil
             end
 
-            local function ReadFighterValue(fighter, key)
+            __PlasmaRegs.ReadFighterValue = function(fighter, key)
                 if not fighter or type(fighter.Get) ~= 'function' then
                     return nil
                 end
@@ -18367,14 +18368,14 @@ ErrorReporter.set_game(GameName)
                 return value
             end
 
-            local AIMBOT_RIOT_SHIELD_ITEM_NAMES = {
+            __PlasmaRegs.AIMBOT_RIOT_SHIELD_ITEM_NAMES = {
                 ['Riot Shield'] = true,
             }
 
-            local AIMBOT_RIOT_SHIELD_FRONT_DOT_THRESHOLD = 0.0
-            local AIMBOT_RIOT_SHIELD_BACK_DOT_THRESHOLD = 0.0
+            __PlasmaRegs.AIMBOT_RIOT_SHIELD_FRONT_DOT_THRESHOLD = 0.0
+            __PlasmaRegs.AIMBOT_RIOT_SHIELD_BACK_DOT_THRESHOLD = 0.0
 
-            local function ResolveRivalsInventoryItemName(item)
+            __PlasmaRegs.ResolveRivalsInventoryItemName = function(item)
                 local itemType = typeof(item)
                 if itemType == 'string' then
                     return item ~= '' and item or nil
@@ -18408,7 +18409,7 @@ ErrorReporter.set_game(GameName)
                 return nil
             end
 
-            local function ReadRivalsFighterInventory(fighter)
+            __PlasmaRegs.ReadRivalsFighterInventory = function(fighter)
                 if not fighter then
                     return nil
                 end
@@ -18416,7 +18417,7 @@ ErrorReporter.set_game(GameName)
                 return fighter.Loadout or fighter.Slots or fighter.Items or fighter.EquippedItems
             end
 
-            local function ResolveRivalsFighterLoadoutNames(fighter)
+            __PlasmaRegs.ResolveRivalsFighterLoadoutNames = function(fighter)
                 local loadoutNames = {}
                 local function addName(name)
                     if type(name) == 'string' and name ~= '' then
@@ -18424,10 +18425,10 @@ ErrorReporter.set_game(GameName)
                     end
                 end
 
-                local inventory = ReadRivalsFighterInventory(fighter)
+                local inventory = __PlasmaRegs.ReadRivalsFighterInventory(fighter)
                 if type(inventory) == 'table' then
                     for _, item in pairs(inventory) do
-                        addName(ResolveRivalsInventoryItemName(item))
+                        addName(__PlasmaRegs.ResolveRivalsInventoryItemName(item))
                     end
                 end
 
@@ -18441,8 +18442,8 @@ ErrorReporter.set_game(GameName)
                 return loadoutNames
             end
 
-            local function ResolveRivalsFighterEquippedItemName(fighter)
-                local equippedName = ResolveRivalsInventoryItemName(fighter and fighter.EquippedItem)
+            __PlasmaRegs.ResolveRivalsFighterEquippedItemName = function(fighter)
+                local equippedName = __PlasmaRegs.ResolveRivalsInventoryItemName(fighter and fighter.EquippedItem)
                 if equippedName then
                     return equippedName
                 end
@@ -18452,20 +18453,20 @@ ErrorReporter.set_game(GameName)
                     return nil
                 end
 
-                local inventory = ReadRivalsFighterInventory(fighter)
+                local inventory = __PlasmaRegs.ReadRivalsFighterInventory(fighter)
                 if type(inventory) ~= 'table' then
                     return nil
                 end
 
                 for _, item in pairs(inventory) do
                     if type(item) == 'table' then
-                        local itemId = ReadItemValue(item, 'ObjectID')
+                        local itemId = __PlasmaRegs.ReadItemValue(item, 'ObjectID')
                         if itemId == nil and type(item.Data) == 'table' then
                             itemId = item.Data.ObjectID
                         end
 
                         if itemId == equippedItemId then
-                            return ResolveRivalsInventoryItemName(item)
+                            return __PlasmaRegs.ResolveRivalsInventoryItemName(item)
                         end
                     end
                 end
@@ -18473,7 +18474,7 @@ ErrorReporter.set_game(GameName)
                 return nil
             end
 
-            local function EvaluateRivalsRiotShieldChecker(player, character, observerPosition)
+            __PlasmaRegs.EvaluateRivalsRiotShieldChecker = function(player, character, observerPosition)
                 observerPosition = typeof(observerPosition) == 'Vector3' and observerPosition or (HumanoidRootPart and HumanoidRootPart.Position)
                 if not player or typeof(observerPosition) ~= 'Vector3' then
                     return nil
@@ -18485,9 +18486,9 @@ ErrorReporter.set_game(GameName)
                     return nil
                 end
 
-                local fighter = TrackedFightersByPlayer[player]
+                local fighter = __PlasmaRegs.TrackedFightersByPlayer[player]
                 if not fighter then
-                    local fighterController = ResolveFighterController()
+                    local fighterController = __PlasmaRegs.ResolveFighterController()
                     if fighterController and type(fighterController.GetFighter) == 'function' then
                         fighter = fighterController:GetFighter(player)
                         if not fighter then
@@ -18500,12 +18501,12 @@ ErrorReporter.set_game(GameName)
                     return nil
                 end
 
-                local loadoutNames = ResolveRivalsFighterLoadoutNames(fighter)
+                local loadoutNames = __PlasmaRegs.ResolveRivalsFighterLoadoutNames(fighter)
                 local hasShieldInLoadout = loadoutNames['Riot Shield'] == true
-                local equippedName = ResolveRivalsFighterEquippedItemName(fighter)
+                local equippedName = __PlasmaRegs.ResolveRivalsFighterEquippedItemName(fighter)
                 local isShieldEquipped = nil
                 if equippedName then
-                    isShieldEquipped = AIMBOT_RIOT_SHIELD_ITEM_NAMES[equippedName] == true
+                    isShieldEquipped = __PlasmaRegs.AIMBOT_RIOT_SHIELD_ITEM_NAMES[equippedName] == true
                 end
 
                 local directionToLocal = observerPosition - rootPart.Position
@@ -18517,12 +18518,12 @@ ErrorReporter.set_game(GameName)
 
                 local facingDot = rootPart.CFrame.LookVector:Dot(directionToLocal)
                 local blocksFromFront = false
-                if isShieldEquipped == true and facingDot >= AIMBOT_RIOT_SHIELD_FRONT_DOT_THRESHOLD then
+                if isShieldEquipped == true and facingDot >= __PlasmaRegs.AIMBOT_RIOT_SHIELD_FRONT_DOT_THRESHOLD then
                     blocksFromFront = true
                 end
 
                 local blocksFromBack = false
-                if hasShieldInLoadout and isShieldEquipped == false and facingDot <= AIMBOT_RIOT_SHIELD_BACK_DOT_THRESHOLD then
+                if hasShieldInLoadout and isShieldEquipped == false and facingDot <= __PlasmaRegs.AIMBOT_RIOT_SHIELD_BACK_DOT_THRESHOLD then
                     blocksFromBack = true
                 end
 
@@ -18540,7 +18541,7 @@ ErrorReporter.set_game(GameName)
                 }
             end
 
-            local function ShouldIgnoreRivalsRiotShieldTarget(player, character, localItem, observerPosition)
+            __PlasmaRegs.ShouldIgnoreRivalsRiotShieldTarget = function(player, character, localItem, observerPosition)
                 if not player or not (Toggles.P2S1T9 and Toggles.P2S1T9.Value == true) then
                     return false
                 end
@@ -18554,7 +18555,7 @@ ErrorReporter.set_game(GameName)
                     return false
                 end
 
-                local shieldState = EvaluateRivalsRiotShieldChecker(player, character, observerPosition)
+                local shieldState = __PlasmaRegs.EvaluateRivalsRiotShieldChecker(player, character, observerPosition)
                 return shieldState and shieldState.IgnoreTarget == true
             end
 
@@ -18701,29 +18702,29 @@ ErrorReporter.set_game(GameName)
                 state.Seeded = true
             end
 
-            local function RegisterAimbotFighter(fighter)
+            __PlasmaRegs.RegisterAimbotFighter = function(fighter)
                 local player = fighter and fighter.Player
                 if not player or player == LP then
                     return
                 end
 
-                TrackedFightersByPlayer[player] = fighter
+                __PlasmaRegs.TrackedFightersByPlayer[player] = fighter
                 FighterDataCache.Track(fighter)
             end
 
-            local function UnregisterAimbotFighter(fighter)
+            __PlasmaRegs.UnregisterAimbotFighter = function(fighter)
                 local player = fighter and fighter.Player
                 if not player then
                     return
                 end
 
-                if TrackedFightersByPlayer[player] == fighter then
+                if __PlasmaRegs.TrackedFightersByPlayer[player] == fighter then
                     FighterDataCache.Untrack(fighter)
-                    TrackedFightersByPlayer[player] = nil
+                    __PlasmaRegs.TrackedFightersByPlayer[player] = nil
                 end
             end
 
-            local function ResolveAimbotEnemyTargetType(enemy)
+            __PlasmaRegs.ResolveAimbotEnemyTargetType = function(enemy)
                 local model = enemy and enemy.Model
                 if not model then
                     return nil, nil
@@ -18740,97 +18741,97 @@ ErrorReporter.set_game(GameName)
                 return nil, nil
             end
 
-            local function RegisterAimbotEnemy(enemy)
-                local model, targetType = ResolveAimbotEnemyTargetType(enemy)
+            __PlasmaRegs.RegisterAimbotEnemy = function(enemy)
+                local model, targetType = __PlasmaRegs.ResolveAimbotEnemyTargetType(enemy)
                 if not model or not targetType then
                     return
                 end
 
-                TrackedEnemies[enemy] = {
+                __PlasmaRegs.TrackedEnemies[enemy] = {
                     model = model,
                     targetType = targetType,
                 }
 
                 if targetType == 'Range Targets' then
-                    TrackedRangeTargets[model] = true
-                    TrackedPracticeDummies[model] = nil
+                    __PlasmaRegs.TrackedRangeTargets[model] = true
+                    __PlasmaRegs.TrackedPracticeDummies[model] = nil
                 else
-                    TrackedPracticeDummies[model] = true
-                    TrackedRangeTargets[model] = nil
+                    __PlasmaRegs.TrackedPracticeDummies[model] = true
+                    __PlasmaRegs.TrackedRangeTargets[model] = nil
                 end
             end
 
-            local function UnregisterAimbotEnemy(enemy)
-                local tracked = TrackedEnemies[enemy]
+            __PlasmaRegs.UnregisterAimbotEnemy = function(enemy)
+                local tracked = __PlasmaRegs.TrackedEnemies[enemy]
                 if tracked then
                     if tracked.targetType == 'Range Targets' then
-                        TrackedRangeTargets[tracked.model] = nil
+                        __PlasmaRegs.TrackedRangeTargets[tracked.model] = nil
                     else
-                        TrackedPracticeDummies[tracked.model] = nil
+                        __PlasmaRegs.TrackedPracticeDummies[tracked.model] = nil
                     end
-                    TrackedEnemies[enemy] = nil
+                    __PlasmaRegs.TrackedEnemies[enemy] = nil
                     return
                 end
 
-                local model, targetType = ResolveAimbotEnemyTargetType(enemy)
+                local model, targetType = __PlasmaRegs.ResolveAimbotEnemyTargetType(enemy)
                 if not model or not targetType then
                     return
                 end
 
                 if targetType == 'Range Targets' then
-                    TrackedRangeTargets[model] = nil
+                    __PlasmaRegs.TrackedRangeTargets[model] = nil
                 else
-                    TrackedPracticeDummies[model] = nil
+                    __PlasmaRegs.TrackedPracticeDummies[model] = nil
                 end
             end
 
-            local function EnsureAimbotTargetTracking()
+            __PlasmaRegs.EnsureAimbotTargetTracking = function()
                 if not Connections then
                     return
                 end
 
-                if not AimbotPlayerTrackingConnected then
-                    local fighterController = ResolveFighterController()
+                if not __PlasmaRegs.AimbotPlayerTrackingConnected then
+                    local fighterController = __PlasmaRegs.ResolveFighterController()
                     if fighterController then
-                        LocalFighterController = fighterController
+                        __PlasmaRegs.LocalFighterController = fighterController
                         for _, fighter in ipairs(fighterController.Objects or {}) do
-                            RegisterAimbotFighter(fighter)
+                            __PlasmaRegs.RegisterAimbotFighter(fighter)
                         end
 
                         if fighterController.ObjectAdded and type(fighterController.ObjectAdded.Connect) == 'function' then
-                            Connections:register('Aimbot_FighterObjectAdded', fighterController.ObjectAdded:Connect(GuardRivalsCallback('Aimbot_FighterObjectAdded', RegisterAimbotFighter)))
+                            Connections:register('Aimbot_FighterObjectAdded', fighterController.ObjectAdded:Connect(__PlasmaRegs.GuardRivalsCallback('Aimbot_FighterObjectAdded', __PlasmaRegs.RegisterAimbotFighter)))
                         end
 
                         if fighterController.ObjectRemoved and type(fighterController.ObjectRemoved.Connect) == 'function' then
-                            Connections:register('Aimbot_FighterObjectRemoved', fighterController.ObjectRemoved:Connect(GuardRivalsCallback('Aimbot_FighterObjectRemoved', UnregisterAimbotFighter)))
+                            Connections:register('Aimbot_FighterObjectRemoved', fighterController.ObjectRemoved:Connect(__PlasmaRegs.GuardRivalsCallback('Aimbot_FighterObjectRemoved', __PlasmaRegs.UnregisterAimbotFighter)))
                         end
 
-                        AimbotPlayerTrackingConnected = true
+                        __PlasmaRegs.AimbotPlayerTrackingConnected = true
                     end
                 end
 
-                if not AimbotEnemyTrackingConnected then
-                    local enemyController = ResolveEnemyController()
+                if not __PlasmaRegs.AimbotEnemyTrackingConnected then
+                    local enemyController = __PlasmaRegs.ResolveEnemyController()
                     if enemyController then
                         for _, enemy in ipairs(enemyController.Objects or {}) do
-                            RegisterAimbotEnemy(enemy)
+                            __PlasmaRegs.RegisterAimbotEnemy(enemy)
                         end
 
                         if enemyController.ObjectAdded and type(enemyController.ObjectAdded.Connect) == 'function' then
-                            Connections:register('Aimbot_EnemyObjectAdded', enemyController.ObjectAdded:Connect(GuardRivalsCallback('Aimbot_EnemyObjectAdded', RegisterAimbotEnemy)))
+                            Connections:register('Aimbot_EnemyObjectAdded', enemyController.ObjectAdded:Connect(__PlasmaRegs.GuardRivalsCallback('Aimbot_EnemyObjectAdded', __PlasmaRegs.RegisterAimbotEnemy)))
                         end
 
                         if enemyController.ObjectRemoved and type(enemyController.ObjectRemoved.Connect) == 'function' then
-                            Connections:register('Aimbot_EnemyObjectRemoved', enemyController.ObjectRemoved:Connect(GuardRivalsCallback('Aimbot_EnemyObjectRemoved', UnregisterAimbotEnemy)))
+                            Connections:register('Aimbot_EnemyObjectRemoved', enemyController.ObjectRemoved:Connect(__PlasmaRegs.GuardRivalsCallback('Aimbot_EnemyObjectRemoved', __PlasmaRegs.UnregisterAimbotEnemy)))
                         end
 
-                        AimbotEnemyTrackingConnected = true
+                        __PlasmaRegs.AimbotEnemyTrackingConnected = true
                     end
                 end
             end
 
-            local function IsAimbotGameReady()
-                local fighter = ResolveLocalFighter()
+            __PlasmaRegs.IsAimbotGameReady = function()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 if not fighter then
                     return false
                 end
@@ -18847,7 +18848,7 @@ ErrorReporter.set_game(GameName)
                         return false
                     end
                 else
-                    if ReadFighterValue(fighter, 'IsInDuel') ~= true and ReadFighterValue(fighter, 'IsInShootingRange') ~= true then
+                    if __PlasmaRegs.ReadFighterValue(fighter, 'IsInDuel') ~= true and __PlasmaRegs.ReadFighterValue(fighter, 'IsInShootingRange') ~= true then
                         return false
                     end
                 end
@@ -18855,7 +18856,7 @@ ErrorReporter.set_game(GameName)
                 return true
             end
 
-            local function FormatAmmoValue(value)
+            __PlasmaRegs.FormatAmmoValue = function(value)
                 if type(value) ~= 'number' then
                     return nil
                 end
@@ -18867,7 +18868,7 @@ ErrorReporter.set_game(GameName)
                 return tostring(math.max(0, math.floor(value + 0.5)))
             end
 
-            local function BuildWeaponInfoText(weaponInfo)
+            __PlasmaRegs.BuildWeaponInfoText = function(weaponInfo)
                 if not weaponInfo then
                     return nil
                 end
@@ -18887,16 +18888,16 @@ ErrorReporter.set_game(GameName)
                 return table.concat(segments, ' | ')
             end
 
-            local function ReadWeaponInfo(player)
-                local observer = WeaponInfoConnections[player]
+            __PlasmaRegs.ReadWeaponInfo = function(player)
+                local observer = __PlasmaRegs.WeaponInfoConnections[player]
                 local item = observer and observer.Item
                 if not item then
                     return nil
                 end
 
                 local ammo = observer.Ammo
-                local ammoText = FormatAmmoValue(observer.Ammo)
-                local reserveText = FormatAmmoValue(observer.AmmoReserve)
+                local ammoText = __PlasmaRegs.FormatAmmoValue(observer.Ammo)
+                local reserveText = __PlasmaRegs.FormatAmmoValue(observer.AmmoReserve)
                 local formattedAmmoText
                 local maxAmmo = nil
                 pcall(function()
@@ -18915,7 +18916,7 @@ ErrorReporter.set_game(GameName)
                     and item.Info ~= nil
                     and item.Info.ReloadType ~= nil
                 local label = isReloading and '*Reloading*' or item.Name
-                local displayText = BuildWeaponInfoText({
+                local displayText = __PlasmaRegs.BuildWeaponInfoText({
                     label = label,
                     ammoText = formattedAmmoText,
                 })
@@ -18934,11 +18935,11 @@ ErrorReporter.set_game(GameName)
                 return nil
             end
 
-            local function InvalidateWeaponInfo(player)
-                WeaponInfoCache[player] = nil
+            __PlasmaRegs.InvalidateWeaponInfo = function(player)
+                __PlasmaRegs.WeaponInfoCache[player] = nil
             end
 
-            local function DisconnectWeaponInfoConnection(observer, key)
+            __PlasmaRegs.DisconnectWeaponInfoConnection = function(observer, key)
                 if not observer then
                     return
                 end
@@ -18952,48 +18953,48 @@ ErrorReporter.set_game(GameName)
                 end
             end
 
-            local function DisconnectWeaponInfoConnections(player)
-                local observer = WeaponInfoConnections[player]
+            __PlasmaRegs.DisconnectWeaponInfoConnections = function(player)
+                local observer = __PlasmaRegs.WeaponInfoConnections[player]
                 if not observer then
                     return
                 end
 
-                DisconnectWeaponInfoConnection(observer, 'EquippedItemChanged')
-                DisconnectWeaponInfoConnection(observer, 'EquippedChanged')
-                DisconnectWeaponInfoConnection(observer, 'AmmoChanged')
-                DisconnectWeaponInfoConnection(observer, 'AmmoReserveChanged')
-                WeaponInfoConnections[player] = nil
+                __PlasmaRegs.DisconnectWeaponInfoConnection(observer, 'EquippedItemChanged')
+                __PlasmaRegs.DisconnectWeaponInfoConnection(observer, 'EquippedChanged')
+                __PlasmaRegs.DisconnectWeaponInfoConnection(observer, 'AmmoChanged')
+                __PlasmaRegs.DisconnectWeaponInfoConnection(observer, 'AmmoReserveChanged')
+                __PlasmaRegs.WeaponInfoConnections[player] = nil
             end
 
-            local function ConnectWeaponInfoSignal(signal, observer, key, callback)
-                DisconnectWeaponInfoConnection(observer, key)
+            __PlasmaRegs.ConnectWeaponInfoSignal = function(signal, observer, key, callback)
+                __PlasmaRegs.DisconnectWeaponInfoConnection(observer, key)
 
                 if not signal or type(signal.Connect) ~= 'function' then
                     return
                 end
 
-                local guardedCallback = GuardRivalsCallback(string.format('WeaponInfo_%s', tostring(key)), callback)
+                local guardedCallback = __PlasmaRegs.GuardRivalsCallback(string.format('WeaponInfo_%s', tostring(key)), callback)
                 local ok, connection = pcall(signal.Connect, signal, guardedCallback)
                 if ok and connection then
                     observer[key] = connection
                 end
             end
 
-            local function AttachWeaponInfoItemObservers(player, observer, item)
-                DisconnectWeaponInfoConnection(observer, 'EquippedChanged')
-                DisconnectWeaponInfoConnection(observer, 'AmmoChanged')
-                DisconnectWeaponInfoConnection(observer, 'AmmoReserveChanged')
+            __PlasmaRegs.AttachWeaponInfoItemObservers = function(player, observer, item)
+                __PlasmaRegs.DisconnectWeaponInfoConnection(observer, 'EquippedChanged')
+                __PlasmaRegs.DisconnectWeaponInfoConnection(observer, 'AmmoChanged')
+                __PlasmaRegs.DisconnectWeaponInfoConnection(observer, 'AmmoReserveChanged')
 
                 observer.Item = item
-                observer.Ammo = item and ReadItemValue(item, 'Ammo') or nil
-                observer.AmmoReserve = item and ReadItemValue(item, 'AmmoReserve') or nil
+                observer.Ammo = item and __PlasmaRegs.ReadItemValue(item, 'Ammo') or nil
+                observer.AmmoReserve = item and __PlasmaRegs.ReadItemValue(item, 'AmmoReserve') or nil
 
                 if not item then
                     return
                 end
 
-                ConnectWeaponInfoSignal(item.EquippedChanged, observer, 'EquippedChanged', function()
-                    InvalidateWeaponInfo(player)
+                __PlasmaRegs.ConnectWeaponInfoSignal(item.EquippedChanged, observer, 'EquippedChanged', function()
+                    __PlasmaRegs.InvalidateWeaponInfo(player)
                     if player == LP and UpdateRivalsPickupFeatures then
                         UpdateRivalsPickupFeatures()
                     end
@@ -19004,58 +19005,58 @@ ErrorReporter.set_game(GameName)
                     return
                 end
 
-                ConnectWeaponInfoSignal(valueChangedEvents.Ammo, observer, 'AmmoChanged', function(newAmmo)
-                    observer.Ammo = type(newAmmo) == 'number' and newAmmo or ReadItemValue(item, 'Ammo')
-                    InvalidateWeaponInfo(player)
+                __PlasmaRegs.ConnectWeaponInfoSignal(valueChangedEvents.Ammo, observer, 'AmmoChanged', function(newAmmo)
+                    observer.Ammo = type(newAmmo) == 'number' and newAmmo or __PlasmaRegs.ReadItemValue(item, 'Ammo')
+                    __PlasmaRegs.InvalidateWeaponInfo(player)
                     local ammo = observer.Ammo
                     if player == LP and UpdateRivalsPickupFeatures and type(ammo) == 'number' and ammo <= 0 then
                         UpdateRivalsPickupFeatures()
                     end
                 end)
-                ConnectWeaponInfoSignal(valueChangedEvents.AmmoReserve, observer, 'AmmoReserveChanged', function(newReserve)
-                    observer.AmmoReserve = type(newReserve) == 'number' and newReserve or ReadItemValue(item, 'AmmoReserve')
-                    InvalidateWeaponInfo(player)
+                __PlasmaRegs.ConnectWeaponInfoSignal(valueChangedEvents.AmmoReserve, observer, 'AmmoReserveChanged', function(newReserve)
+                    observer.AmmoReserve = type(newReserve) == 'number' and newReserve or __PlasmaRegs.ReadItemValue(item, 'AmmoReserve')
+                    __PlasmaRegs.InvalidateWeaponInfo(player)
                 end)
             end
 
-            local function AttachWeaponInfoObservers(player, fighter)
+            __PlasmaRegs.AttachWeaponInfoObservers = function(player, fighter)
                 if not player then
                     return
                 end
 
                 if player == LP then
-                    fighter = fighter or ResolveLocalFighter()
+                    fighter = fighter or __PlasmaRegs.ResolveLocalFighter()
                 else
-                    local fighterController = ResolveFighterController()
+                    local fighterController = __PlasmaRegs.ResolveFighterController()
                     if not fighter and fighterController and type(fighterController.GetFighter) == 'function' then
                         fighter = fighterController:GetFighter(player)
                     end
                 end
 
                 if not fighter then
-                    DisconnectWeaponInfoConnections(player)
+                    __PlasmaRegs.DisconnectWeaponInfoConnections(player)
                     return
                 end
 
-                local observer = WeaponInfoConnections[player]
+                local observer = __PlasmaRegs.WeaponInfoConnections[player]
                 if observer and observer.Fighter == fighter then
                     return
                 end
 
-                DisconnectWeaponInfoConnections(player)
+                __PlasmaRegs.DisconnectWeaponInfoConnections(player)
 
                 observer = {
                     Fighter = fighter,
                     Item = nil,
                 }
-                WeaponInfoConnections[player] = observer
+                __PlasmaRegs.WeaponInfoConnections[player] = observer
 
                 local function refreshItemObservers()
                     local item = fighter.EquippedItem
                     if observer.Item ~= item then
-                        AttachWeaponInfoItemObservers(player, observer, item)
+                        __PlasmaRegs.AttachWeaponInfoItemObservers(player, observer, item)
                     end
-                    InvalidateWeaponInfo(player)
+                    __PlasmaRegs.InvalidateWeaponInfo(player)
                     if player == LP then
                         FighterDataCache.LocalLoadout.EquippedItem = item
                         FighterDataCache.LocalLoadout.Seeded = true
@@ -19065,85 +19066,85 @@ ErrorReporter.set_game(GameName)
                     end
                 end
 
-                ConnectWeaponInfoSignal(fighter.EquippedItemChanged, observer, 'EquippedItemChanged', refreshItemObservers)
+                __PlasmaRegs.ConnectWeaponInfoSignal(fighter.EquippedItemChanged, observer, 'EquippedItemChanged', refreshItemObservers)
                 refreshItemObservers()
             end
 
-            local function RegisterWeaponInfoFighter(fighter)
+            __PlasmaRegs.RegisterWeaponInfoFighter = function(fighter)
                 local player = fighter and fighter.Player
                 if not player or player == LP then
                     return
                 end
 
-                AttachWeaponInfoObservers(player, fighter)
+                __PlasmaRegs.AttachWeaponInfoObservers(player, fighter)
             end
 
-            local function UnregisterWeaponInfoFighter(fighter)
+            __PlasmaRegs.UnregisterWeaponInfoFighter = function(fighter)
                 local player = fighter and fighter.Player
                 if not player or player == LP then
                     return
                 end
 
-                local observer = WeaponInfoConnections[player]
+                local observer = __PlasmaRegs.WeaponInfoConnections[player]
                 if observer and observer.Fighter ~= fighter then
                     return
                 end
 
-                DisconnectWeaponInfoConnections(player)
-                InvalidateWeaponInfo(player)
+                __PlasmaRegs.DisconnectWeaponInfoConnections(player)
+                __PlasmaRegs.InvalidateWeaponInfo(player)
             end
 
-            local function EnsureWeaponInfoTracking()
-                if not Connections or WeaponInfoTrackingConnected then
+            __PlasmaRegs.EnsureWeaponInfoTracking = function()
+                if not Connections or __PlasmaRegs.WeaponInfoTrackingConnected then
                     return
                 end
 
-                if not IsReplicatedStateReady() then
-                    if not WeaponInfoTrackingRetryPending then
-                        WeaponInfoTrackingRetryPending = true
-                        task.spawn(GuardRivalsCallback('WeaponInfo_WaitForReplicatedState', function()
-                            while not WeaponInfoTrackingConnected and not ReplicatedStateReady do
+                if not __PlasmaRegs.IsReplicatedStateReady() then
+                    if not __PlasmaRegs.WeaponInfoTrackingRetryPending then
+                        __PlasmaRegs.WeaponInfoTrackingRetryPending = true
+                        task.spawn(__PlasmaRegs.GuardRivalsCallback('WeaponInfo_WaitForReplicatedState', function()
+                            while not __PlasmaRegs.WeaponInfoTrackingConnected and not __PlasmaRegs.ReplicatedStateReady do
                                 task.wait(0.25)
                             end
 
-                            WeaponInfoTrackingRetryPending = false
-                            if not WeaponInfoTrackingConnected then
-                                EnsureWeaponInfoTracking()
+                            __PlasmaRegs.WeaponInfoTrackingRetryPending = false
+                            if not __PlasmaRegs.WeaponInfoTrackingConnected then
+                                __PlasmaRegs.EnsureWeaponInfoTracking()
                             end
                         end))
                     end
                     return
                 end
 
-                local fighterController = ResolveFighterController()
+                local fighterController = __PlasmaRegs.ResolveFighterController()
                 if not fighterController then
                     return
                 end
 
                 for _, fighter in ipairs(fighterController.Objects or {}) do
-                    RegisterWeaponInfoFighter(fighter)
+                    __PlasmaRegs.RegisterWeaponInfoFighter(fighter)
                 end
 
                 if fighterController.ObjectAdded and type(fighterController.ObjectAdded.Connect) == 'function' then
-                    Connections:register('WeaponInfo_FighterObjectAdded', fighterController.ObjectAdded:Connect(GuardRivalsCallback('WeaponInfo_FighterObjectAdded', RegisterWeaponInfoFighter)))
+                    Connections:register('WeaponInfo_FighterObjectAdded', fighterController.ObjectAdded:Connect(__PlasmaRegs.GuardRivalsCallback('WeaponInfo_FighterObjectAdded', __PlasmaRegs.RegisterWeaponInfoFighter)))
                 end
 
                 if fighterController.ObjectRemoved and type(fighterController.ObjectRemoved.Connect) == 'function' then
-                    Connections:register('WeaponInfo_FighterObjectRemoved', fighterController.ObjectRemoved:Connect(GuardRivalsCallback('WeaponInfo_FighterObjectRemoved', UnregisterWeaponInfoFighter)))
+                    Connections:register('WeaponInfo_FighterObjectRemoved', fighterController.ObjectRemoved:Connect(__PlasmaRegs.GuardRivalsCallback('WeaponInfo_FighterObjectRemoved', __PlasmaRegs.UnregisterWeaponInfoFighter)))
                 end
 
-                WeaponInfoTrackingConnected = true
+                __PlasmaRegs.WeaponInfoTrackingConnected = true
             end
 
-            local function GetCachedWeaponInfo(player)
-                local observer = WeaponInfoConnections[player]
+            __PlasmaRegs.GetCachedWeaponInfo = function(player)
+                local observer = __PlasmaRegs.WeaponInfoConnections[player]
                 local item = observer and observer.Item or nil
                 local reloadCooldown = item and rawget(item, '_reload_cooldown') or nil
                 local isReloading = type(reloadCooldown) == 'number'
                     and reloadCooldown > tick()
                     and item.Info ~= nil
                     and item.Info.ReloadType ~= nil
-                local cached = WeaponInfoCache[player]
+                local cached = __PlasmaRegs.WeaponInfoCache[player]
                 if cached
                     and cached.item == item
                     and cached.reloadCooldown == reloadCooldown
@@ -19151,8 +19152,8 @@ ErrorReporter.set_game(GameName)
                     return cached.weaponInfo
                 end
 
-                local weaponInfo = ReadWeaponInfo(player)
-                WeaponInfoCache[player] = {
+                local weaponInfo = __PlasmaRegs.ReadWeaponInfo(player)
+                __PlasmaRegs.WeaponInfoCache[player] = {
                     item = item,
                     reloadCooldown = reloadCooldown,
                     isReloading = isReloading,
@@ -19161,7 +19162,7 @@ ErrorReporter.set_game(GameName)
                 return weaponInfo
             end
 
-            local function BuildPlayerWeaponText(weaponInfoText, showWeapon)
+            __PlasmaRegs.BuildPlayerWeaponText = function(weaponInfoText, showWeapon)
                 if showWeapon and weaponInfoText and weaponInfoText ~= '' then
                     return weaponInfoText
                 end
@@ -19169,7 +19170,7 @@ ErrorReporter.set_game(GameName)
                 return ''
             end
 
-            local function BuildPlayerDistanceText(dist, showDistance)
+            __PlasmaRegs.BuildPlayerDistanceText = function(dist, showDistance)
                 if showDistance then
                     return string.format('%dm', math.floor(dist))
                 end
@@ -19177,14 +19178,14 @@ ErrorReporter.set_game(GameName)
                 return ''
             end
 
-            local function BuildHealthText(humanoid, showHealthNum)
+            __PlasmaRegs.BuildHealthText = function(humanoid, showHealthNum)
                 if showHealthNum and humanoid then
                     return tostring(math.floor(humanoid.Health + 0.5))
                 end
                 return ''
             end
 
-            local function BuildVerticalHealthText(humanoid)
+            __PlasmaRegs.BuildVerticalHealthText = function(humanoid)
                 if not humanoid then
                     return ''
                 end
@@ -19193,12 +19194,12 @@ ErrorReporter.set_game(GameName)
                 return tostring(currentHealth)
             end
 
-            local function GetHealthBarColor(healthRatio)
+            __PlasmaRegs.GetHealthBarColor = function(healthRatio)
                 local ratio = math.clamp(healthRatio or 0, 0, 1)
                 if ratio <= 0.5 then
-                    return BlendColor(PLAYER_CARD_THEME.BarLowColor, PLAYER_CARD_THEME.BarMidColor, ratio / 0.5)
+                    return __PlasmaRegs.BlendColor(__PlasmaRegs.PLAYER_CARD_THEME.BarLowColor, __PlasmaRegs.PLAYER_CARD_THEME.BarMidColor, ratio / 0.5)
                 end
-                return BlendColor(PLAYER_CARD_THEME.BarMidColor, PLAYER_CARD_THEME.BarHighColor, (ratio - 0.5) / 0.5)
+                return __PlasmaRegs.BlendColor(__PlasmaRegs.PLAYER_CARD_THEME.BarMidColor, __PlasmaRegs.PLAYER_CARD_THEME.BarHighColor, (ratio - 0.5) / 0.5)
             end
 
             do
@@ -19206,9 +19207,9 @@ ErrorReporter.set_game(GameName)
             local PlayerStatusInfoCache = RivalsRuntimeBridge.PlayerStatusInfoCache
 
             local function GetReactiveBarColor(ratio)
-                return BlendColor(
-                    PLAYER_CARD_THEME.Classic.ReactiveLowColor,
-                    PLAYER_CARD_THEME.BarHighColor,
+                return __PlasmaRegs.BlendColor(
+                    __PlasmaRegs.PLAYER_CARD_THEME.Classic.ReactiveLowColor,
+                    __PlasmaRegs.PLAYER_CARD_THEME.BarHighColor,
                     math.clamp(ratio or 0, 0, 1)
                 )
             end
@@ -19316,10 +19317,10 @@ ErrorReporter.set_game(GameName)
             local function AttachEspStatusObservers(player, entry)
                 DisconnectEspStatusObservers(entry)
                 entry.statusConnections = {
-                    displayElo = player:GetAttributeChangedSignal('DisplayELO'):Connect(GuardRivalsCallback('ESP_DisplayELOChanged', function()
+                    displayElo = player:GetAttributeChangedSignal('DisplayELO'):Connect(__PlasmaRegs.GuardRivalsCallback('ESP_DisplayELOChanged', function()
                         InvalidatePlayerStatusInfo(player)
                     end)),
-                    winStreak = player:GetAttributeChangedSignal('StatisticDuelsWinStreak'):Connect(GuardRivalsCallback('ESP_WinStreakChanged', function()
+                    winStreak = player:GetAttributeChangedSignal('StatisticDuelsWinStreak'):Connect(__PlasmaRegs.GuardRivalsCallback('ESP_WinStreakChanged', function()
                         InvalidatePlayerStatusInfo(player)
                     end)),
                 }
@@ -19330,8 +19331,8 @@ ErrorReporter.set_game(GameName)
                 local deflectCheck = RivalsRuntimeBridge.IsRivalsKatanaDeflectActiveItem
                 local isDeflecting = false
                 if settings.ShowDeflecting and deflectCheck then
-                    local observer = WeaponInfoConnections[player]
-                    local fighter = TrackedFightersByPlayer[player] or (observer and observer.Fighter)
+                    local observer = __PlasmaRegs.WeaponInfoConnections[player]
+                    local fighter = __PlasmaRegs.TrackedFightersByPlayer[player] or (observer and observer.Fighter)
                     if deflectCheck(fighter and fighter.EquippedItem or nil) then
                         isDeflecting = true
                     end
@@ -19380,7 +19381,7 @@ ErrorReporter.set_game(GameName)
                     return targetRatio
                 end
 
-                local alpha = 1 - math.exp(-PLAYER_CARD_THEME.Classic.SmoothSpeed * math.max(deltaTime or 0, 0))
+                local alpha = 1 - math.exp(-__PlasmaRegs.PLAYER_CARD_THEME.Classic.SmoothSpeed * math.max(deltaTime or 0, 0))
                 local nextRatio = currentRatio + ((targetRatio - currentRatio) * alpha)
                 if math.abs(nextRatio - targetRatio) < 0.001 then
                     return targetRatio
@@ -19395,7 +19396,7 @@ ErrorReporter.set_game(GameName)
             EspClassic.SmoothRatio = SmoothEspRatio
             end
 
-            local function GetPartScreenBounds(part, camera, boundsCache)
+            __PlasmaRegs.GetPartScreenBounds = function(part, camera, boundsCache)
                 if not part or not part:IsA('BasePart') or not camera then
                     return nil
                 end
@@ -19408,9 +19409,9 @@ ErrorReporter.set_game(GameName)
                     local halfZ = partSize.Z * 0.5
                     local localCorners = table.create(8)
                     local cornerIndex = 0
-                    for _, xSign in ipairs(MODEL_BOUNDS_SIGNS) do
-                        for _, ySign in ipairs(MODEL_BOUNDS_SIGNS) do
-                            for _, zSign in ipairs(MODEL_BOUNDS_SIGNS) do
+                    for _, xSign in ipairs(__PlasmaRegs.MODEL_BOUNDS_SIGNS) do
+                        for _, ySign in ipairs(__PlasmaRegs.MODEL_BOUNDS_SIGNS) do
+                            for _, zSign in ipairs(__PlasmaRegs.MODEL_BOUNDS_SIGNS) do
                                 cornerIndex = cornerIndex + 1
                                 localCorners[cornerIndex] = Vector3.new(
                                     halfX * xSign,
@@ -19456,7 +19457,7 @@ ErrorReporter.set_game(GameName)
                 }
             end
 
-            local function ReadCharacterEspParts(character, cache)
+            __PlasmaRegs.ReadCharacterEspParts = function(character, cache)
                 if not character then
                     return nil
                 end
@@ -19492,7 +19493,7 @@ ErrorReporter.set_game(GameName)
                 return cache
             end
 
-            local function GetHitboxScreenBounds(characterParts, character, camera)
+            __PlasmaRegs.GetHitboxScreenBounds = function(characterParts, character, camera)
                 if not characterParts or not character or not camera then
                     return nil
                 end
@@ -19500,8 +19501,8 @@ ErrorReporter.set_game(GameName)
                 local bodyHitbox = characterParts.HitboxBody
                 local headHitbox = characterParts.HitboxHead
 
-                local bodyBounds = GetPartScreenBounds(bodyHitbox, camera, characterParts.HitboxBodyBoundsCache)
-                local headBounds = GetPartScreenBounds(headHitbox, camera, characterParts.HitboxHeadBoundsCache)
+                local bodyBounds = __PlasmaRegs.GetPartScreenBounds(bodyHitbox, camera, characterParts.HitboxBodyBoundsCache)
+                local headBounds = __PlasmaRegs.GetPartScreenBounds(headHitbox, camera, characterParts.HitboxHeadBoundsCache)
                 characterParts.LastBodyScreenBounds = bodyBounds
 
                 if bodyBounds and headBounds then
@@ -19535,10 +19536,10 @@ ErrorReporter.set_game(GameName)
                 return nil
             end
 
-            local EspRenderSettings = {}
-            local EspRenderSettingWatchersConnected = false
+            __PlasmaRegs.EspRenderSettings = {}
+            __PlasmaRegs.EspRenderSettingWatchersConnected = false
 
-            local function ReadEspToggleValue(toggleId, fallback)
+            __PlasmaRegs.ReadEspToggleValue = function(toggleId, fallback)
                 local toggle = Toggles[toggleId]
                 if toggle ~= nil then
                     return toggle.Value == true
@@ -19547,7 +19548,7 @@ ErrorReporter.set_game(GameName)
                 return fallback
             end
 
-            local function ReadEspOptionValue(optionId, fallback)
+            __PlasmaRegs.ReadEspOptionValue = function(optionId, fallback)
                 local option = Options[optionId]
                 if option ~= nil and option.Value ~= nil then
                     return option.Value
@@ -19556,46 +19557,46 @@ ErrorReporter.set_game(GameName)
                 return fallback
             end
 
-            local function RefreshEspRenderSettings()
-                EspRenderSettings = {
-                    Enabled = ReadEspToggleValue('P1S1T1', true),
-                    ShowHighlight = ReadEspToggleValue('P1S1T2', true),
-                    ShowName = ReadEspToggleValue('P1S1T3', true),
-                    ShowHealth = ReadEspToggleValue('P1S1T4', true),
-                    ShowArrows = ReadEspToggleValue('P1S1T5', true),
-                    ShowDistance = ReadEspToggleValue('P1S1T6', true),
-                    UseVerticalHealth = ReadEspToggleValue('P1S1T7', false),
-                    ShowLookDir = ReadEspToggleValue('P1S1T8', true),
-                    ShowWeapon = ReadEspToggleValue('P1S1T9', true),
-                    ShowTeammates = ReadEspToggleValue('P1S1T10', true),
-                    ShowThrowable = ReadEspToggleValue('P1S1T11', true),
-                    ShowBox = ReadEspToggleValue('P1S2T1', true),
-                    ShowAmmoText = ReadEspToggleValue('P1S2T2', true),
-                    ShowRank = ReadEspToggleValue('P1S2T4', true),
-                    ShowWinStreak = ReadEspToggleValue('P1S2T5', true),
-                    ShowDeflecting = ReadEspToggleValue('P1S2T6', true),
-                    VisibleColor = ReadEspOptionValue('P1S1C1', Color3.fromRGB(0, 255, 0)),
-                    HiddenColor = ReadEspOptionValue('P1S1C2', Color3.fromRGB(255, 0, 0)),
-                    LookDirColor = ReadEspOptionValue('P1S1C4', Color3.fromRGB(255, 255, 0)),
-                    FillAlpha = ReadEspOptionValue('P1S1S3', 1),
-                    OutlineAlpha = ReadEspOptionValue('P1S1S4', 0),
+            __PlasmaRegs.RefreshEspRenderSettings = function()
+                __PlasmaRegs.EspRenderSettings = {
+                    Enabled = __PlasmaRegs.ReadEspToggleValue('P1S1T1', true),
+                    ShowHighlight = __PlasmaRegs.ReadEspToggleValue('P1S1T2', true),
+                    ShowName = __PlasmaRegs.ReadEspToggleValue('P1S1T3', true),
+                    ShowHealth = __PlasmaRegs.ReadEspToggleValue('P1S1T4', true),
+                    ShowArrows = __PlasmaRegs.ReadEspToggleValue('P1S1T5', true),
+                    ShowDistance = __PlasmaRegs.ReadEspToggleValue('P1S1T6', true),
+                    UseVerticalHealth = __PlasmaRegs.ReadEspToggleValue('P1S1T7', false),
+                    ShowLookDir = __PlasmaRegs.ReadEspToggleValue('P1S1T8', true),
+                    ShowWeapon = __PlasmaRegs.ReadEspToggleValue('P1S1T9', true),
+                    ShowTeammates = __PlasmaRegs.ReadEspToggleValue('P1S1T10', true),
+                    ShowThrowable = __PlasmaRegs.ReadEspToggleValue('P1S1T11', true),
+                    ShowBox = __PlasmaRegs.ReadEspToggleValue('P1S2T1', true),
+                    ShowAmmoText = __PlasmaRegs.ReadEspToggleValue('P1S2T2', true),
+                    ShowRank = __PlasmaRegs.ReadEspToggleValue('P1S2T4', true),
+                    ShowWinStreak = __PlasmaRegs.ReadEspToggleValue('P1S2T5', true),
+                    ShowDeflecting = __PlasmaRegs.ReadEspToggleValue('P1S2T6', true),
+                    VisibleColor = __PlasmaRegs.ReadEspOptionValue('P1S1C1', Color3.fromRGB(0, 255, 0)),
+                    HiddenColor = __PlasmaRegs.ReadEspOptionValue('P1S1C2', Color3.fromRGB(255, 0, 0)),
+                    LookDirColor = __PlasmaRegs.ReadEspOptionValue('P1S1C4', Color3.fromRGB(255, 255, 0)),
+                    FillAlpha = __PlasmaRegs.ReadEspOptionValue('P1S1S3', 1),
+                    OutlineAlpha = __PlasmaRegs.ReadEspOptionValue('P1S1S4', 0),
                 }
 
                 if RivalsRuntimeBridge.UpdateEspPreview then
                     pcall(RivalsRuntimeBridge.UpdateEspPreview)
                 end
 
-                return EspRenderSettings
+                return __PlasmaRegs.EspRenderSettings
             end
 
-            local function RegisterEspRenderSettingWatcher(setting)
+            __PlasmaRegs.RegisterEspRenderSettingWatcher = function(setting)
                 if setting and type(setting.OnChanged) == 'function' then
-                    setting:OnChanged(RefreshEspRenderSettings)
+                    setting:OnChanged(__PlasmaRegs.RefreshEspRenderSettings)
                 end
             end
 
-            local function EnsureEspRenderSettingsTracking()
-                if EspRenderSettingWatchersConnected then
+            __PlasmaRegs.EnsureEspRenderSettingsTracking = function()
+                if __PlasmaRegs.EspRenderSettingWatchersConnected then
                     return
                 end
 
@@ -19617,7 +19618,7 @@ ErrorReporter.set_game(GameName)
                     'P1S2T5',
                     'P1S2T6',
                 }) do
-                    RegisterEspRenderSettingWatcher(Toggles[toggleId])
+                    __PlasmaRegs.RegisterEspRenderSettingWatcher(Toggles[toggleId])
                 end
 
                 for _, optionId in ipairs({
@@ -19627,24 +19628,24 @@ ErrorReporter.set_game(GameName)
                     'P1S1S3',
                     'P1S1S4',
                 }) do
-                    RegisterEspRenderSettingWatcher(Options[optionId])
+                    __PlasmaRegs.RegisterEspRenderSettingWatcher(Options[optionId])
                 end
 
-                EspRenderSettingWatchersConnected = true
-                RefreshEspRenderSettings()
+                __PlasmaRegs.EspRenderSettingWatchersConnected = true
+                __PlasmaRegs.RefreshEspRenderSettings()
             end
 
-            RefreshEspRenderSettings()
+            __PlasmaRegs.RefreshEspRenderSettings()
 
             -- =============================================
             -- Highlight + Drawing Hybrid ESP
             -- =============================================
 
-            local HighlightContainer = Workspace
-            local HazardAdornmentContainer = Workspace
+            __PlasmaRegs.HighlightContainer = Workspace
+            __PlasmaRegs.HazardAdornmentContainer = Workspace
 
-            local ESPObjects = {}
-            local DedicatedAimbotHitboxPartNames = {
+            __PlasmaRegs.ESPObjects = {}
+            __PlasmaRegs.DedicatedAimbotHitboxPartNames = {
                 HitboxHead = true,
                 HitboxBody = true,
             }
@@ -19668,7 +19669,7 @@ ErrorReporter.set_game(GameName)
                 end
             end
 
-            local function IsPointVisible(character, worldPoint)
+            __PlasmaRegs.IsPointVisible = function(character, worldPoint)
                 local cam = Workspace.CurrentCamera
                 if not cam or typeof(worldPoint) ~= 'Vector3' or not Char then return false end
                 local origin = cam.CFrame.Position
@@ -19679,13 +19680,13 @@ ErrorReporter.set_game(GameName)
                 return result == nil
             end
 
-            local function IsVisible(character, targetPart, targetPoint)
+            __PlasmaRegs.IsVisible = function(character, targetPart, targetPoint)
                 if not targetPart then
                     return false
                 end
 
                 local point = targetPoint or targetPart.Position
-                return IsPointVisible(character, point)
+                return __PlasmaRegs.IsPointVisible(character, point)
             end
 
             do
@@ -19715,8 +19716,8 @@ ErrorReporter.set_game(GameName)
 
             local function HideEspBox(entry)
                 for _, segment in ipairs(entry.cornerBox or {}) do
-                    SetDrawingVisible(segment.outline, false)
-                    SetDrawingVisible(segment.color, false)
+                    __PlasmaRegs.SetDrawingVisible(segment.outline, false)
+                    __PlasmaRegs.SetDrawingVisible(segment.color, false)
                 end
             end
 
@@ -19732,18 +19733,18 @@ ErrorReporter.set_game(GameName)
                 local outline = segment.outline
                 outline.From = fromPoint
                 outline.To = toPoint
-                outline.Color = PLAYER_CARD_THEME.Classic.BoxOutlineColor
-                outline.Transparency = PLAYER_CARD_THEME.Classic.BoxOutlineTransparency
-                outline.Thickness = math.max(PLAYER_CARD_THEME.Classic.BoxOutlineThickness * scale, 2)
-                SetDrawingVisible(outline, true)
+                outline.Color = __PlasmaRegs.PLAYER_CARD_THEME.Classic.BoxOutlineColor
+                outline.Transparency = __PlasmaRegs.PLAYER_CARD_THEME.Classic.BoxOutlineTransparency
+                outline.Thickness = math.max(__PlasmaRegs.PLAYER_CARD_THEME.Classic.BoxOutlineThickness * scale, 2)
+                __PlasmaRegs.SetDrawingVisible(outline, true)
 
                 local colorLine = segment.color
                 colorLine.From = fromPoint
                 colorLine.To = toPoint
                 colorLine.Color = color
                 colorLine.Transparency = 1
-                colorLine.Thickness = math.max(PLAYER_CARD_THEME.Classic.BoxThickness * scale, 1)
-                SetDrawingVisible(colorLine, true)
+                colorLine.Thickness = math.max(__PlasmaRegs.PLAYER_CARD_THEME.Classic.BoxThickness * scale, 1)
+                __PlasmaRegs.SetDrawingVisible(colorLine, true)
             end
 
             local function DrawEspBox(entry, bounds, color, scale)
@@ -19775,7 +19776,7 @@ ErrorReporter.set_game(GameName)
                 statusText.Center = false
                 statusText.Outline = true
                 statusText.Font = 3
-                statusText.Color = PLAYER_CARD_THEME.BarTextColor
+                statusText.Color = __PlasmaRegs.PLAYER_CARD_THEME.BarTextColor
                 statusText.Visible = false
                 entry.statusText = statusText
                 return statusText
@@ -19787,69 +19788,69 @@ ErrorReporter.set_game(GameName)
             EspClassic.EnsureStatusText = EnsureEspStatusText
             end
 
-            local function CreateESP(player)
-                if ESPObjects[player] then return end
+            __PlasmaRegs.CreateESP = function(player)
+                if __PlasmaRegs.ESPObjects[player] then return end
 
                 local highlight = Instance.new('Highlight')
                 highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
                 highlight.FillTransparency = 1
                 highlight.OutlineTransparency = 0
                 highlight.Enabled = false
-                highlight.Parent = HighlightContainer
+                highlight.Parent = __PlasmaRegs.HighlightContainer
 
                 local nameText = Drawing.new('Text')
                 nameText.Center = false
                 nameText.Outline = true
                 nameText.Font = 3
-                nameText.Color = PLAYER_CARD_THEME.BarTextColor
+                nameText.Color = __PlasmaRegs.PLAYER_CARD_THEME.BarTextColor
                 nameText.Visible = false
 
-                local healthBarBg = CreateRoundedRect()
-                local healthBarFill = CreateRoundedRect()
+                local healthBarBg = __PlasmaRegs.CreateRoundedRect()
+                local healthBarFill = __PlasmaRegs.CreateRoundedRect()
 
                 local healthText = Drawing.new('Text')
                 healthText.Center = true
                 healthText.Outline = true
                 healthText.Font = 3
-                healthText.Color = PLAYER_CARD_THEME.BarTextColor
+                healthText.Color = __PlasmaRegs.PLAYER_CARD_THEME.BarTextColor
                 healthText.Visible = false
 
                 local healthSuffixText = Drawing.new('Text')
                 healthSuffixText.Center = false
                 healthSuffixText.Outline = true
                 healthSuffixText.Font = 3
-                healthSuffixText.Color = PLAYER_CARD_THEME.BarTextColor
+                healthSuffixText.Color = __PlasmaRegs.PLAYER_CARD_THEME.BarTextColor
                 healthSuffixText.Visible = false
 
-                local arrow = CreateArrowIndicator()
+                local arrow = __PlasmaRegs.CreateArrowIndicator()
 
                 local metaText = Drawing.new('Text')
                 metaText.Center = false
                 metaText.Outline = true
                 metaText.Font = 3
-                metaText.Color = PLAYER_CARD_THEME.BarTextColor
+                metaText.Color = __PlasmaRegs.PLAYER_CARD_THEME.BarTextColor
                 metaText.Visible = false
 
                 local ammoText = Drawing.new('Text')
                 ammoText.Center = true
                 ammoText.Outline = true
                 ammoText.Font = 3
-                ammoText.Color = PLAYER_CARD_THEME.BarTextColor
+                ammoText.Color = __PlasmaRegs.PLAYER_CARD_THEME.BarTextColor
                 ammoText.Visible = false
 
                 local distanceText = Drawing.new('Text')
                 distanceText.Center = false
                 distanceText.Outline = true
                 distanceText.Font = 3
-                distanceText.Color = PLAYER_CARD_THEME.BarTextColor
+                distanceText.Color = __PlasmaRegs.PLAYER_CARD_THEME.BarTextColor
                 distanceText.Visible = false
 
                 local lookLine = Drawing.new('Line')
                 lookLine.Thickness = 1
-                lookLine.Transparency = PLAYER_CARD_THEME.LookLineTransparency
+                lookLine.Transparency = __PlasmaRegs.PLAYER_CARD_THEME.LookLineTransparency
                 lookLine.Visible = false
 
-                ESPObjects[player] = {
+                __PlasmaRegs.ESPObjects[player] = {
                     highlight = highlight,
                     characterParts = nil,
                     nameText = nameText,
@@ -19863,20 +19864,20 @@ ErrorReporter.set_game(GameName)
                     distanceText = distanceText,
                     lookLine = lookLine,
                 }
-                AttachWeaponInfoObservers(player)
-                RivalsRuntimeBridge.ESPClassic.AttachStatusObservers(player, ESPObjects[player])
+                __PlasmaRegs.AttachWeaponInfoObservers(player)
+                RivalsRuntimeBridge.ESPClassic.AttachStatusObservers(player, __PlasmaRegs.ESPObjects[player])
             end
 
-            local function DestroyESP(player)
-                local entry = ESPObjects[player]
+            __PlasmaRegs.DestroyESP = function(player)
+                local entry = __PlasmaRegs.ESPObjects[player]
                 if not entry then return end
                 pcall(function() entry.highlight:Destroy() end)
                 pcall(function() entry.nameText:Remove() end)
-                RemoveRoundedRect(entry.healthBarBg)
-                RemoveRoundedRect(entry.healthBarFill)
+                __PlasmaRegs.RemoveRoundedRect(entry.healthBarBg)
+                __PlasmaRegs.RemoveRoundedRect(entry.healthBarFill)
                 pcall(function() entry.healthText:Remove() end)
                 pcall(function() entry.healthSuffixText:Remove() end)
-                RemoveArrowIndicator(entry.arrow)
+                __PlasmaRegs.RemoveArrowIndicator(entry.arrow)
                 pcall(function() entry.metaText:Remove() end)
                 pcall(function() entry.ammoText:Remove() end)
                 pcall(function() entry.distanceText:Remove() end)
@@ -19886,37 +19887,37 @@ ErrorReporter.set_game(GameName)
                 end
                 RivalsRuntimeBridge.ESPClassic.RemoveBox(entry)
                 RivalsRuntimeBridge.ESPClassic.DisconnectStatusObservers(entry)
-                DisconnectWeaponInfoConnections(player)
-                WeaponInfoCache[player] = nil
+                __PlasmaRegs.DisconnectWeaponInfoConnections(player)
+                __PlasmaRegs.WeaponInfoCache[player] = nil
                 RivalsRuntimeBridge.PlayerStatusInfoCache[player] = nil
-                ESPObjects[player] = nil
+                __PlasmaRegs.ESPObjects[player] = nil
             end
 
-            local function DestroyAllESP()
-                for player in pairs(ESPObjects) do
-                    DestroyESP(player)
+            __PlasmaRegs.DestroyAllESP = function()
+                for player in pairs(__PlasmaRegs.ESPObjects) do
+                    __PlasmaRegs.DestroyESP(player)
                 end
             end
 
-            local function HideESP(entry)
+            __PlasmaRegs.HideESP = function(entry)
                 entry.highlight.Enabled = false
-                SetDrawingVisible(entry.nameText, false)
-                HideRoundedRect(entry.healthBarBg)
-                HideRoundedRect(entry.healthBarFill)
-                SetDrawingVisible(entry.healthText, false)
-                SetDrawingVisible(entry.healthSuffixText, false)
-                HideArrowIndicator(entry.arrow)
-                SetDrawingVisible(entry.metaText, false)
-                SetDrawingVisible(entry.ammoText, false)
-                SetDrawingVisible(entry.distanceText, false)
-                SetDrawingVisible(entry.lookLine, false)
+                __PlasmaRegs.SetDrawingVisible(entry.nameText, false)
+                __PlasmaRegs.HideRoundedRect(entry.healthBarBg)
+                __PlasmaRegs.HideRoundedRect(entry.healthBarFill)
+                __PlasmaRegs.SetDrawingVisible(entry.healthText, false)
+                __PlasmaRegs.SetDrawingVisible(entry.healthSuffixText, false)
+                __PlasmaRegs.HideArrowIndicator(entry.arrow)
+                __PlasmaRegs.SetDrawingVisible(entry.metaText, false)
+                __PlasmaRegs.SetDrawingVisible(entry.ammoText, false)
+                __PlasmaRegs.SetDrawingVisible(entry.distanceText, false)
+                __PlasmaRegs.SetDrawingVisible(entry.lookLine, false)
                 if entry.statusText then
-                    SetDrawingVisible(entry.statusText, false)
+                    __PlasmaRegs.SetDrawingVisible(entry.statusText, false)
                 end
                 RivalsRuntimeBridge.ESPClassic.HideBox(entry)
             end
 
-            local function ShouldShow(player, showTeammates)
+            __PlasmaRegs.ShouldShow = function(player, showTeammates)
                 if player == LP then return false end
                 if showTeammates then return true end
                 -- RIVALS uses TeamID attribute, not Roblox Teams service
@@ -19930,7 +19931,7 @@ ErrorReporter.set_game(GameName)
                 return player.Team ~= LP.Team
             end
 
-            local function IsPlayerInLocalEnvironment(player)
+            __PlasmaRegs.IsPlayerInLocalEnvironment = function(player)
                 if not player or player == LP or player.Parent ~= Players then
                     return false
                 end
@@ -19947,32 +19948,32 @@ ErrorReporter.set_game(GameName)
                     and character:GetAttribute('EnvironmentID') == localEnvironmentId
             end
 
-            local function ReconcileESPPlayers()
-                local showTeammates = EspRenderSettings.ShowTeammates
-                for player in pairs(ESPObjects) do
-                    if not IsPlayerInLocalEnvironment(player)
-                        or not ShouldShow(player, showTeammates) then
-                        DestroyESP(player)
+            __PlasmaRegs.ReconcileESPPlayers = function()
+                local showTeammates = __PlasmaRegs.EspRenderSettings.ShowTeammates
+                for player in pairs(__PlasmaRegs.ESPObjects) do
+                    if not __PlasmaRegs.IsPlayerInLocalEnvironment(player)
+                        or not __PlasmaRegs.ShouldShow(player, showTeammates) then
+                        __PlasmaRegs.DestroyESP(player)
                     end
                 end
 
                 for _, player in ipairs(Players:GetPlayers()) do
-                    if IsPlayerInLocalEnvironment(player)
-                        and ShouldShow(player, showTeammates) then
-                        CreateESP(player)
+                    if __PlasmaRegs.IsPlayerInLocalEnvironment(player)
+                        and __PlasmaRegs.ShouldShow(player, showTeammates) then
+                        __PlasmaRegs.CreateESP(player)
                     end
                 end
             end
 
-            local function IsRivalsPickupPlace()
-                return type(CurrentRivalsPlace) == 'number' and (
-                    CurrentRivalsPlace == RIVALS_SHARED_MATCH_PLACE
-                    or CurrentRivalsPlace == 71874690745115
-                    or CurrentRivalsPlace == 133215910299950
+            __PlasmaRegs.IsRivalsPickupPlace = function()
+                return type(__PlasmaRegs.CurrentRivalsPlace) == 'number' and (
+                    __PlasmaRegs.CurrentRivalsPlace == __PlasmaRegs.RIVALS_SHARED_MATCH_PLACE
+                    or __PlasmaRegs.CurrentRivalsPlace == 71874690745115
+                    or __PlasmaRegs.CurrentRivalsPlace == 133215910299950
                 )
             end
 
-            local function ResolveRivalsDataRemote(remoteName, expectedClass)
+            __PlasmaRegs.ResolveRivalsDataRemote = function(remoteName, expectedClass)
                 expectedClass = expectedClass or 'RemoteEvent'
                 local remotesFolder = ReplicatedStorage:FindFirstChild('Remotes')
                 local dataFolder = remotesFolder and remotesFolder:FindFirstChild('Data')
@@ -19984,7 +19985,7 @@ ErrorReporter.set_game(GameName)
                 return nil
             end
 
-            local function GetRivalsPickupTouchPart()
+            __PlasmaRegs.GetRivalsPickupTouchPart = function()
                 if not InitCharacter() or not Char or not HumanoidRootPart then
                     return nil
                 end
@@ -19994,7 +19995,7 @@ ErrorReporter.set_game(GameName)
                     or Char:FindFirstChildWhichIsA('BasePart')
             end
 
-            local function GetRivalsPickupKind(drop)
+            __PlasmaRegs.GetRivalsPickupKind = function(drop)
                 if not drop or not drop:IsA('BasePart') or drop.Name ~= '_drop' then
                     return nil
                 end
@@ -20010,19 +20011,19 @@ ErrorReporter.set_game(GameName)
                 return nil
             end
 
-            local function IsRivalsSpawnShieldActive(character)
+            __PlasmaRegs.IsRivalsSpawnShieldActive = function(character)
                 if not character or not character.Parent then
                     return false
                 end
 
                 local player = Players:GetPlayerFromCharacter(character)
-                local fighter = player and TrackedFightersByPlayer[player]
+                local fighter = player and __PlasmaRegs.TrackedFightersByPlayer[player]
                 -- Diagnostic: bypassing FighterDataCache.Cache invincibility cache (bf314e0)
                 -- to test whether stale-cache reads are causing visible-player misses.
                 -- Revert this hunk if the cache turns out not to be the culprit.
 
                 if not fighter then
-                    local fighterController = ResolveFighterController()
+                    local fighterController = __PlasmaRegs.ResolveFighterController()
                     if fighterController and type(fighterController.GetFighter) == 'function' then
                         fighter = player and fighterController:GetFighter(player) or nil
                         if not fighter then
@@ -20038,7 +20039,7 @@ ErrorReporter.set_game(GameName)
                 return FighterDataCache.ReadEntity(fighter.Entity)
             end
 
-            local function TouchRivalsPickupDrop(drop, touchPart)
+            __PlasmaRegs.TouchRivalsPickupDrop = function(drop, touchPart)
                 if not drop or not drop.Parent or not touchPart or not touchPart.Parent then
                     return false
                 end
@@ -20052,7 +20053,7 @@ ErrorReporter.set_game(GameName)
                 return true
             end
 
-            local LocalPickupObserver = {
+            __PlasmaRegs.LocalPickupObserver = {
                 RetryActive = false,
                 RetryDelay = 0.05,
                 RetryNonce = 0,
@@ -20104,7 +20105,7 @@ ErrorReporter.set_game(GameName)
                         return
                     end
 
-                    local dropKind = GetRivalsPickupKind(drop)
+                    local dropKind = __PlasmaRegs.GetRivalsPickupKind(drop)
                     local hasTouchInterest = drop:FindFirstChildOfClass('TouchTransmitter') ~= nil
                     if dropKind and hasTouchInterest then
                         pickupDropsByKind[dropKind][drop] = true
@@ -20114,7 +20115,7 @@ ErrorReporter.set_game(GameName)
                     end
                 end
 
-                function LocalPickupObserver.ObserveDrop(drop)
+                function __PlasmaRegs.LocalPickupObserver.ObserveDrop(drop)
                     if not drop or not drop:IsA('BasePart') or drop.Name ~= '_drop' then
                         return
                     end
@@ -20127,22 +20128,22 @@ ErrorReporter.set_game(GameName)
                     local observer = {}
                     pickupDropObservers[drop] = observer
 
-                    observer.ChildAddedConnection = drop.ChildAdded:Connect(GuardRivalsCallback('PickupDrop_ChildAdded', function()
+                    observer.ChildAddedConnection = drop.ChildAdded:Connect(__PlasmaRegs.GuardRivalsCallback('PickupDrop_ChildAdded', function()
                         RefreshPickupDrop(drop)
                     end))
-                    observer.ChildRemovedConnection = drop.ChildRemoved:Connect(GuardRivalsCallback('PickupDrop_ChildRemoved', function()
+                    observer.ChildRemovedConnection = drop.ChildRemoved:Connect(__PlasmaRegs.GuardRivalsCallback('PickupDrop_ChildRemoved', function()
                         RefreshPickupDrop(drop)
                     end))
 
                     RefreshPickupDrop(drop)
                 end
 
-                function LocalPickupObserver.UnobserveDrop(drop)
+                function __PlasmaRegs.LocalPickupObserver.UnobserveDrop(drop)
                     ClearPickupDropKinds(drop)
                     DisconnectPickupDropObserver(drop)
                 end
 
-                function LocalPickupObserver.ResetDropTracking()
+                function __PlasmaRegs.LocalPickupObserver.ResetDropTracking()
                     for drop in pairs(pickupDropObservers) do
                         DisconnectPickupDropObserver(drop)
                     end
@@ -20156,8 +20157,8 @@ ErrorReporter.set_game(GameName)
                     end
                 end
 
-                function LocalPickupObserver.FindNearestDrop(pickupKind, touchPart)
-                    if not IsRivalsPickupPlace() or not touchPart or not touchPart.Parent then
+                function __PlasmaRegs.LocalPickupObserver.FindNearestDrop(pickupKind, touchPart)
+                    if not __PlasmaRegs.IsRivalsPickupPlace() or not touchPart or not touchPart.Parent then
                         return nil
                     end
 
@@ -20178,7 +20179,7 @@ ErrorReporter.set_game(GameName)
                             ClearPickupDropKinds(drop)
                             DisconnectPickupDropObserver(drop)
                         else
-                            local dropKind = GetRivalsPickupKind(drop)
+                            local dropKind = __PlasmaRegs.GetRivalsPickupKind(drop)
                             local hasTouchInterest = drop:FindFirstChildOfClass('TouchTransmitter') ~= nil
                             if dropKind == pickupKind and drop.CanTouch == true and hasTouchInterest then
                                 local distance = (drop.Position - touchPart.Position).Magnitude
@@ -20194,34 +20195,34 @@ ErrorReporter.set_game(GameName)
                 end
             end
 
-            function LocalPickupObserver.CancelRetry()
-                LocalPickupObserver.RetryActive = false
-                LocalPickupObserver.RetryNonce = LocalPickupObserver.RetryNonce + 1
+            function __PlasmaRegs.LocalPickupObserver.CancelRetry()
+                __PlasmaRegs.LocalPickupObserver.RetryActive = false
+                __PlasmaRegs.LocalPickupObserver.RetryNonce = __PlasmaRegs.LocalPickupObserver.RetryNonce + 1
             end
 
-            function LocalPickupObserver.SyncRetry(shouldRetry)
+            function __PlasmaRegs.LocalPickupObserver.SyncRetry(shouldRetry)
                 if not shouldRetry then
-                    LocalPickupObserver.CancelRetry()
+                    __PlasmaRegs.LocalPickupObserver.CancelRetry()
                     return
                 end
 
-                if LocalPickupObserver.RetryActive then
+                if __PlasmaRegs.LocalPickupObserver.RetryActive then
                     return
                 end
 
-                LocalPickupObserver.RetryActive = true
-                LocalPickupObserver.RetryNonce = LocalPickupObserver.RetryNonce + 1
-                local retryNonce = LocalPickupObserver.RetryNonce
+                __PlasmaRegs.LocalPickupObserver.RetryActive = true
+                __PlasmaRegs.LocalPickupObserver.RetryNonce = __PlasmaRegs.LocalPickupObserver.RetryNonce + 1
+                local retryNonce = __PlasmaRegs.LocalPickupObserver.RetryNonce
 
-                task.spawn(GuardRivalsCallback('Pickup_Retry', function()
-                    while LocalPickupObserver.RetryActive and LocalPickupObserver.RetryNonce == retryNonce do
-                        task.wait(LocalPickupObserver.RetryDelay)
-                        if LocalPickupObserver.RetryNonce ~= retryNonce or not LocalPickupObserver.RetryActive then
+                task.spawn(__PlasmaRegs.GuardRivalsCallback('Pickup_Retry', function()
+                    while __PlasmaRegs.LocalPickupObserver.RetryActive and __PlasmaRegs.LocalPickupObserver.RetryNonce == retryNonce do
+                        task.wait(__PlasmaRegs.LocalPickupObserver.RetryDelay)
+                        if __PlasmaRegs.LocalPickupObserver.RetryNonce ~= retryNonce or not __PlasmaRegs.LocalPickupObserver.RetryActive then
                             return
                         end
 
                         if not UpdateRivalsPickupFeatures or not UpdateRivalsPickupFeatures() then
-                            LocalPickupObserver.RetryActive = false
+                            __PlasmaRegs.LocalPickupObserver.RetryActive = false
                             return
                         end
                     end
@@ -20230,17 +20231,17 @@ ErrorReporter.set_game(GameName)
 
             UpdateRivalsPickupFeatures = function()
                 if not __kicia_hook_genv.PlasmaCaps.gate('Auto Pickup', 'firetouchinterest') then
-                    LocalPickupObserver.CancelRetry()
+                    __PlasmaRegs.LocalPickupObserver.CancelRetry()
                     return false
                 end
-                if not IsRivalsPickupPlace() or not InitCharacter() or not Humanoid or Humanoid.Health <= 0 then
-                    LocalPickupObserver.CancelRetry()
+                if not __PlasmaRegs.IsRivalsPickupPlace() or not InitCharacter() or not Humanoid or Humanoid.Health <= 0 then
+                    __PlasmaRegs.LocalPickupObserver.CancelRetry()
                     return false
                 end
 
-                local touchPart = GetRivalsPickupTouchPart()
+                local touchPart = __PlasmaRegs.GetRivalsPickupTouchPart()
                 if not touchPart then
-                    LocalPickupObserver.CancelRetry()
+                    __PlasmaRegs.LocalPickupObserver.CancelRetry()
                     return false
                 end
 
@@ -20250,34 +20251,34 @@ ErrorReporter.set_game(GameName)
 
                 if Toggles.P8S1T1 and Toggles.P8S1T1.Value and missingHealth >= 25 then
                     shouldRetry = true
-                    local healthDrop = LocalPickupObserver.FindNearestDrop('Health', touchPart)
+                    local healthDrop = __PlasmaRegs.LocalPickupObserver.FindNearestDrop('Health', touchPart)
                     if healthDrop then
-                        touchedDrop = TouchRivalsPickupDrop(healthDrop, touchPart)
+                        touchedDrop = __PlasmaRegs.TouchRivalsPickupDrop(healthDrop, touchPart)
                     end
                 end
 
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 local item = fighter and fighter.EquippedItem or nil
-                local ammo = ReadItemValue(item, 'Ammo')
+                local ammo = __PlasmaRegs.ReadItemValue(item, 'Ammo')
                 if not touchedDrop and Toggles.P8S1T2 and Toggles.P8S1T2.Value and type(ammo) == 'number' and ammo <= 0 then
                     shouldRetry = true
-                    local ammoDrop = LocalPickupObserver.FindNearestDrop('Ammo', touchPart)
+                    local ammoDrop = __PlasmaRegs.LocalPickupObserver.FindNearestDrop('Ammo', touchPart)
                     if ammoDrop then
-                        TouchRivalsPickupDrop(ammoDrop, touchPart)
+                        __PlasmaRegs.TouchRivalsPickupDrop(ammoDrop, touchPart)
                     end
                 end
 
-                LocalPickupObserver.SyncRetry(shouldRetry)
+                __PlasmaRegs.LocalPickupObserver.SyncRetry(shouldRetry)
                 return shouldRetry
             end
 
-            local function RefreshLocalPickupHealthObserver()
-                if not IsRivalsPickupPlace() or not InitCharacter() or not Humanoid then
-                    DisconnectWeaponInfoConnection(LocalPickupObserver, 'HealthChanged')
+            __PlasmaRegs.RefreshLocalPickupHealthObserver = function()
+                if not __PlasmaRegs.IsRivalsPickupPlace() or not InitCharacter() or not Humanoid then
+                    __PlasmaRegs.DisconnectWeaponInfoConnection(__PlasmaRegs.LocalPickupObserver, 'HealthChanged')
                     return
                 end
 
-                ConnectWeaponInfoSignal(Humanoid.HealthChanged, LocalPickupObserver, 'HealthChanged', function()
+                __PlasmaRegs.ConnectWeaponInfoSignal(Humanoid.HealthChanged, __PlasmaRegs.LocalPickupObserver, 'HealthChanged', function()
                     local missingHealth = math.max(Humanoid.MaxHealth - Humanoid.Health, 0)
                     if missingHealth >= 25 then
                         UpdateRivalsPickupFeatures()
@@ -20338,7 +20339,7 @@ ErrorReporter.set_game(GameName)
             function RivalsModsState.KiciaInputHookErrorReporter:ReportResult(result)
                 if not result.ok then
                     table.insert(self._errors, result.error)
-                    ReportRivalsRuntimeIssue('mods_no_spread_input_hook', result.error)
+                    __PlasmaRegs.ReportRivalsRuntimeIssue('mods_no_spread_input_hook', result.error)
                 end
                 return result
             end
@@ -20741,7 +20742,7 @@ ErrorReporter.set_game(GameName)
             end
 
             function RivalsModsState.KiciaLocalFighterState:GetItems()
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 local items = type(fighter) == 'table' and rawget(fighter, 'Items') or nil
                 if type(items) == 'table' then
                     return items
@@ -20814,7 +20815,7 @@ ErrorReporter.set_game(GameName)
 
                 local clientItem = RivalsModsState.ResolveNoSpreadClientItem()
                 local remote = RivalsModsState.ResolveNoSpreadRemote()
-                local enumLibrary = ResolveEnumLibrary()
+                local enumLibrary = __PlasmaRegs.ResolveEnumLibrary()
                 local fromEnum = type(enumLibrary) == 'table' and rawget(enumLibrary, '_from_enum') or nil
                 if type(clientItem) ~= 'table' or not remote or type(fromEnum) ~= 'table' then
                     return false
@@ -20852,7 +20853,7 @@ ErrorReporter.set_game(GameName)
                     return inputHook
                 end)
                 if not ok then
-                    ReportRivalsRuntimeIssue('mods_no_spread_input_hook_initialize', inputHookOrError)
+                    __PlasmaRegs.ReportRivalsRuntimeIssue('mods_no_spread_input_hook_initialize', inputHookOrError)
                     return false
                 end
                 return inputHookOrError ~= nil
@@ -21035,18 +21036,18 @@ ErrorReporter.set_game(GameName)
 
             function RivalsModsState.RefreshPersistentItemModifiers()
                 local state = RivalsModsState
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 if fighter ~= state.InfoModifierFighter then
                     RivalsModsState.RestorePersistentItemModifiers(true)
                     state.InfoModifierFighter = fighter
                     if fighter then
                         if fighter.ItemAdded and type(fighter.ItemAdded.Connect) == 'function' then
-                            state.InfoModifierItemAdded = fighter.ItemAdded:Connect(GuardRivalsCallback('Mods_ItemAdded', function(item)
+                            state.InfoModifierItemAdded = fighter.ItemAdded:Connect(__PlasmaRegs.GuardRivalsCallback('Mods_ItemAdded', function(item)
                                 RivalsModsState.ApplyPersistentItemModifiers(item)
                             end))
                         end
                         if fighter.ItemRemoved and type(fighter.ItemRemoved.Connect) == 'function' then
-                            state.InfoModifierItemRemoved = fighter.ItemRemoved:Connect(GuardRivalsCallback('Mods_ItemRemoved', function(item)
+                            state.InfoModifierItemRemoved = fighter.ItemRemoved:Connect(__PlasmaRegs.GuardRivalsCallback('Mods_ItemRemoved', function(item)
                                 RivalsModsState.RestorePersistentItem(item)
                             end))
                         end
@@ -21069,7 +21070,7 @@ ErrorReporter.set_game(GameName)
                     return state.CameraController
                 end
 
-                if not IsReplicatedStateReady() then
+                if not __PlasmaRegs.IsReplicatedStateReady() then
                     return nil
                 end
 
@@ -21191,7 +21192,7 @@ ErrorReporter.set_game(GameName)
 
             function RivalsModsState.RefreshViewmodelEffects()
                 local state = RivalsModsState
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 local items = fighter and type(fighter.Items) == 'table' and fighter.Items or {}
                 state.ApplyViewmodelMotionSuppression(items)
                 -- Kicia parity: the animation filters stop the track from ever starting,
@@ -21230,7 +21231,7 @@ ErrorReporter.set_game(GameName)
                     return state.GunModule
                 end
 
-                if not IsReplicatedStateReady() then
+                if not __PlasmaRegs.IsReplicatedStateReady() then
                     return nil
                 end
 
@@ -21257,7 +21258,7 @@ ErrorReporter.set_game(GameName)
                     return state.MeleeModule
                 end
 
-                if not IsReplicatedStateReady() then
+                if not __PlasmaRegs.IsReplicatedStateReady() then
                     return nil
                 end
 
@@ -21284,7 +21285,7 @@ ErrorReporter.set_game(GameName)
                     return state.GunbladeModule
                 end
 
-                if not IsReplicatedStateReady() then
+                if not __PlasmaRegs.IsReplicatedStateReady() then
                     return nil
                 end
 
@@ -21338,7 +21339,7 @@ ErrorReporter.set_game(GameName)
                     return item
                 end
 
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 local equippedItem = fighter and fighter.EquippedItem or nil
                 if type(equippedItem) == 'table' and type(equippedItem.Name) == 'string' and equippedItem.Name ~= '' then
                     return equippedItem
@@ -21371,7 +21372,7 @@ ErrorReporter.set_game(GameName)
                     end
                 end
 
-                local currentAmmo = ReadItemValue(item, 'Ammo')
+                local currentAmmo = __PlasmaRegs.ReadItemValue(item, 'Ammo')
                 if type(currentAmmo) == 'number' and currentAmmo <= 0 and info.HasEmptyReload then
                     return 'EmptyReload'
                 end
@@ -21422,7 +21423,7 @@ ErrorReporter.set_game(GameName)
                 end
 
                 if not results[1] then
-                    ReportRivalsRuntimeIssue('mods_reload_timings', results[2])
+                    __PlasmaRegs.ReportRivalsRuntimeIssue('mods_reload_timings', results[2])
                     return nil
                 end
 
@@ -21514,7 +21515,7 @@ ErrorReporter.set_game(GameName)
                         end
 
                         if not results[1] then
-                            ReportRivalsRuntimeIssue('mods_start_shooting', results[2])
+                            __PlasmaRegs.ReportRivalsRuntimeIssue('mods_start_shooting', results[2])
                             return nil
                         end
 
@@ -21634,7 +21635,7 @@ ErrorReporter.set_game(GameName)
                         end
 
                         if not results[1] then
-                            ReportRivalsRuntimeIssue('mods_melee_start_shooting', results[2])
+                            __PlasmaRegs.ReportRivalsRuntimeIssue('mods_melee_start_shooting', results[2])
                             return nil
                         end
 
@@ -21677,7 +21678,7 @@ ErrorReporter.set_game(GameName)
                         end
 
                         if not results[1] then
-                            ReportRivalsRuntimeIssue('mods_gunblade_start_shooting', results[2])
+                            __PlasmaRegs.ReportRivalsRuntimeIssue('mods_gunblade_start_shooting', results[2])
                             return nil
                         end
 
@@ -21720,7 +21721,7 @@ ErrorReporter.set_game(GameName)
                     return false
                 end
 
-                if not IsReplicatedStateReady() then
+                if not __PlasmaRegs.IsReplicatedStateReady() then
                     state.PendingEnsureHooks = true
                     return false
                 end
@@ -21797,8 +21798,8 @@ ErrorReporter.set_game(GameName)
             -- Aimbot
             -- =============================================
 
-            local RefreshAimbotEnabledToggleKeypickerState = nil
-            local AimbotBridge = {}
+            __PlasmaRegs.RefreshAimbotEnabledToggleKeypickerState = nil
+            __PlasmaRegs.AimbotBridge = {}
             do
             do
                 local function IsTouchAimbotDevice()
@@ -21814,19 +21815,19 @@ ErrorReporter.set_game(GameName)
                     return Vector2.zero
                 end
 
-                AimbotBridge.GetAimbotPointerPosition = function()
-                    if IsTouchAimbotDevice() or IsAimbotGameReady() then
+                __PlasmaRegs.AimbotBridge.GetAimbotPointerPosition = function()
+                    if IsTouchAimbotDevice() or __PlasmaRegs.IsAimbotGameReady() then
                         return GetAimbotViewportCenter()
                     end
 
                     return UserInputService:GetMouseLocation()
                 end
 
-                AimbotBridge.ResolveAimbotEquippedItem = function()
+                __PlasmaRegs.AimbotBridge.ResolveAimbotEquippedItem = function()
                     -- Diagnostic: bypassing FighterDataCache.LocalLoadout cache (b6ffd73)
                     -- to test whether stale-cache reads are causing visible-player misses.
                     -- Revert this hunk if the cache turns out not to be the culprit.
-                    local fighter = ResolveLocalFighter()
+                    local fighter = __PlasmaRegs.ResolveLocalFighter()
                     return fighter and fighter.EquippedItem or nil
                 end
 
@@ -21850,7 +21851,7 @@ ErrorReporter.set_game(GameName)
                     ['Flamethrower'] = true,
                 }
 
-                AimbotBridge.CanUseAimbotWithItem = function(item)
+                __PlasmaRegs.AimbotBridge.CanUseAimbotWithItem = function(item)
                     if not item then
                         return false
                     end
@@ -21905,11 +21906,11 @@ ErrorReporter.set_game(GameName)
                     return false
                 end
 
-                AimbotBridge.CanUseTriggerbotWithItem = function(item)
-                    return AimbotBridge.CanUseAimbotWithItem(item)
+                __PlasmaRegs.AimbotBridge.CanUseTriggerbotWithItem = function(item)
+                    return __PlasmaRegs.AimbotBridge.CanUseAimbotWithItem(item)
                 end
 
-                AimbotBridge.SyncAimbotToggleKeypickerToUi = function(toggle, keypicker)
+                __PlasmaRegs.AimbotBridge.SyncAimbotToggleKeypickerToUi = function(toggle, keypicker)
                     if not toggle or not keypicker then
                         return function() end
                     end
@@ -21984,11 +21985,11 @@ ErrorReporter.set_game(GameName)
                 -- fires itself via the fighter combat remote; it does NOT drive Silent Aim / Triggerbot.
                 -- Kept decoupled so enabling the ragebot no longer force-activates them (which
                 -- would fight the ragebot's root virtualization).
-                AimbotBridge.IsRagebotForcingCombat = function()
+                __PlasmaRegs.AimbotBridge.IsRagebotForcingCombat = function()
                     return false
                 end
 
-                AimbotBridge.ResolveAimbotMode = function()
+                __PlasmaRegs.AimbotBridge.ResolveAimbotMode = function()
                     local mode = Options.P2S1D1 and Options.P2S1D1.Value or 'Silent'
                     if mode ~= 'Camera' then
                         return 'Silent'
@@ -21996,19 +21997,19 @@ ErrorReporter.set_game(GameName)
                     return mode
                 end
 
-                AimbotBridge.IsAimbotSelected = function()
-                    return AimbotBridge.IsRagebotForcingCombat()
-                        or (AimbotBridge.ResolveAimbotMode() == 'Silent'
+                __PlasmaRegs.AimbotBridge.IsAimbotSelected = function()
+                    return __PlasmaRegs.AimbotBridge.IsRagebotForcingCombat()
+                        or (__PlasmaRegs.AimbotBridge.ResolveAimbotMode() == 'Silent'
                             and Toggles.P2S1T1
                             and Toggles.P2S1T1.Value == true)
                 end
 
-                AimbotBridge.IsExplicitAimbotEnabled = function()
-                    if RefreshAimbotEnabledToggleKeypickerState then
-                        RefreshAimbotEnabledToggleKeypickerState()
+                __PlasmaRegs.AimbotBridge.IsExplicitAimbotEnabled = function()
+                    if __PlasmaRegs.RefreshAimbotEnabledToggleKeypickerState then
+                        __PlasmaRegs.RefreshAimbotEnabledToggleKeypickerState()
                     end
 
-                    if not AimbotBridge.CanUseAimbotWithItem(AimbotBridge.ResolveAimbotEquippedItem()) then
+                    if not __PlasmaRegs.AimbotBridge.CanUseAimbotWithItem(__PlasmaRegs.AimbotBridge.ResolveAimbotEquippedItem()) then
                         return false
                     end
 
@@ -22023,17 +22024,17 @@ ErrorReporter.set_game(GameName)
                     return true
                 end
 
-                AimbotBridge.IsAimbotEnabled = function()
-                    if AimbotBridge.IsRagebotForcingCombat() then
-                        return AimbotBridge.CanUseAimbotWithItem(AimbotBridge.ResolveAimbotEquippedItem())
+                __PlasmaRegs.AimbotBridge.IsAimbotEnabled = function()
+                    if __PlasmaRegs.AimbotBridge.IsRagebotForcingCombat() then
+                        return __PlasmaRegs.AimbotBridge.CanUseAimbotWithItem(__PlasmaRegs.AimbotBridge.ResolveAimbotEquippedItem())
                     end
-                    return AimbotBridge.ResolveAimbotMode() == 'Silent'
-                        and AimbotBridge.IsExplicitAimbotEnabled()
+                    return __PlasmaRegs.AimbotBridge.ResolveAimbotMode() == 'Silent'
+                        and __PlasmaRegs.AimbotBridge.IsExplicitAimbotEnabled()
                 end
 
-                AimbotBridge.IsCameraAimEnabled = function()
-                    if AimbotBridge.ResolveAimbotMode() ~= 'Camera'
-                        or not AimbotBridge.IsExplicitAimbotEnabled() then
+                __PlasmaRegs.AimbotBridge.IsCameraAimEnabled = function()
+                    if __PlasmaRegs.AimbotBridge.ResolveAimbotMode() ~= 'Camera'
+                        or not __PlasmaRegs.AimbotBridge.IsExplicitAimbotEnabled() then
                         return false
                     end
                     if AimbotInputState.SyntheticInputBlocked() then
@@ -22046,12 +22047,12 @@ ErrorReporter.set_game(GameName)
                     return true
                 end
 
-                AimbotBridge.IsTriggerbotEnabled = function()
-                    if not AimbotBridge.CanUseTriggerbotWithItem(AimbotBridge.ResolveAimbotEquippedItem()) then
+                __PlasmaRegs.AimbotBridge.IsTriggerbotEnabled = function()
+                    if not __PlasmaRegs.AimbotBridge.CanUseTriggerbotWithItem(__PlasmaRegs.AimbotBridge.ResolveAimbotEquippedItem()) then
                         return false
                     end
 
-                    if AimbotBridge.IsRagebotForcingCombat() then
+                    if __PlasmaRegs.AimbotBridge.IsRagebotForcingCombat() then
                         return true
                     end
 
@@ -22066,24 +22067,24 @@ ErrorReporter.set_game(GameName)
                     return true
                 end
 
-                AimbotBridge.IsAimbotIgnoreFovEnabled = function()
+                __PlasmaRegs.AimbotBridge.IsAimbotIgnoreFovEnabled = function()
                     return Toggles.P2S1T3 and Toggles.P2S1T3.Value == true
                 end
 
-                AimbotBridge.UpdateAimbotFovCircle = function(active, gameReady, usesFov)
+                __PlasmaRegs.AimbotBridge.UpdateAimbotFovCircle = function(active, gameReady, usesFov)
                     local showFov = Toggles.P2S1T5 and Toggles.P2S1T5.Value
                     if not active or not gameReady or not usesFov or not showFov then
-                        AimbotFovCircle.Visible = false
+                        __PlasmaRegs.AimbotFovCircle.Visible = false
                         return
                     end
 
-                    AimbotFovCircle.Position = AimbotBridge.GetAimbotPointerPosition()
-                    AimbotFovCircle.Radius = Options.P2S1S2 and Options.P2S1S2.Value or 170
-                    AimbotFovCircle.Visible = true
+                    __PlasmaRegs.AimbotFovCircle.Position = __PlasmaRegs.AimbotBridge.GetAimbotPointerPosition()
+                    __PlasmaRegs.AimbotFovCircle.Radius = Options.P2S1S2 and Options.P2S1S2.Value or 170
+                    __PlasmaRegs.AimbotFovCircle.Visible = true
                 end
 
-                AimbotBridge.IsAimbotShootInputHeld = function()
-                    if not AimbotBridge.CanUseAimbotWithItem(AimbotBridge.ResolveAimbotEquippedItem()) then
+                __PlasmaRegs.AimbotBridge.IsAimbotShootInputHeld = function()
+                    if not __PlasmaRegs.AimbotBridge.CanUseAimbotWithItem(__PlasmaRegs.AimbotBridge.ResolveAimbotEquippedItem()) then
                         return false
                     end
 
@@ -22093,7 +22094,7 @@ ErrorReporter.set_game(GameName)
             end
 
             do
-                AimbotBridge.ReadAimbotShootRemaining = function(item)
+                __PlasmaRegs.AimbotBridge.ReadAimbotShootRemaining = function(item)
                     local shootCooldown = item and rawget(item, '_shoot_cooldown')
                     if type(shootCooldown) == 'number' then
                         return math.max(shootCooldown - tick(), 0)
@@ -22101,7 +22102,7 @@ ErrorReporter.set_game(GameName)
                     return 0
                 end
 
-                AimbotBridge.ReadAimbotReloadRemaining = function(item)
+                __PlasmaRegs.AimbotBridge.ReadAimbotReloadRemaining = function(item)
                     local reloadCooldown = item and rawget(item, '_reload_cooldown')
                     if type(reloadCooldown) == 'number' then
                         return math.max(reloadCooldown - tick(), 0)
@@ -22109,7 +22110,7 @@ ErrorReporter.set_game(GameName)
                     return 0
                 end
 
-                AimbotBridge.ReadAimbotLastShot = function(item)
+                __PlasmaRegs.AimbotBridge.ReadAimbotLastShot = function(item)
                     local lastShot = item and rawget(item, '_last_shot')
                     if type(lastShot) == 'number' then
                         return lastShot
@@ -22117,7 +22118,7 @@ ErrorReporter.set_game(GameName)
                     return nil
                 end
 
-                AimbotBridge.ReadAimbotIsCharging = function(item)
+                __PlasmaRegs.AimbotBridge.ReadAimbotIsCharging = function(item)
                     return item and rawget(item, '_is_charging') == true
                 end
 
@@ -22159,17 +22160,17 @@ ErrorReporter.set_game(GameName)
                         and type(deflectHash) == 'number' and deflectHash % 2 == 1
                 end
 
-                AimbotBridge.ShouldIgnoreAimbotKatanaDeflectTarget = function(player, localItem)
+                __PlasmaRegs.AimbotBridge.ShouldIgnoreAimbotKatanaDeflectTarget = function(player, localItem)
                     if not player or not IsAimbotKatanaDeflectCheckEnabled() or IsAimbotKatanaDeflectBypassItem(localItem) then
                         return false
                     end
 
-                    local fighter = TrackedFightersByPlayer[player]
+                    local fighter = __PlasmaRegs.TrackedFightersByPlayer[player]
                     return RivalsRuntimeBridge.IsRivalsKatanaDeflectActiveItem(fighter and fighter.EquippedItem or nil)
                 end
 
-                AimbotBridge.IsAimbotSilentShotHookItem = function(item)
-                    if not AimbotBridge.CanUseTriggerbotWithItem(item) then
+                __PlasmaRegs.AimbotBridge.IsAimbotSilentShotHookItem = function(item)
+                    if not __PlasmaRegs.AimbotBridge.CanUseTriggerbotWithItem(item) then
                         return false
                     end
 
@@ -22186,16 +22187,16 @@ ErrorReporter.set_game(GameName)
                         and (hasTimedShotCooldown or hasMeleeAttackCooldown)
                 end
 
-                AimbotBridge.ShouldUseAimbotSilentContinuousAim = function(item)
+                __PlasmaRegs.AimbotBridge.ShouldUseAimbotSilentContinuousAim = function(item)
                     if item and item.Name == 'Flamethrower' then
                         return rawget(item, '_is_using') == true
                     end
 
-                    if not AimbotBridge.IsAimbotSilentShotHookItem(item) then
+                    if not __PlasmaRegs.AimbotBridge.IsAimbotSilentShotHookItem(item) then
                         return true
                     end
 
-                    return AimbotBridge.ReadAimbotIsCharging(item)
+                    return __PlasmaRegs.AimbotBridge.ReadAimbotIsCharging(item)
                 end
 
             end
@@ -22215,34 +22216,34 @@ ErrorReporter.set_game(GameName)
             end
 
             local function ReleaseTriggerbotMouseHold()
-                if not AimbotSilentConnections.TriggerbotHoldingMouse then
+                if not __PlasmaRegs.AimbotSilentConnections.TriggerbotHoldingMouse then
                     return
                 end
 
-                local holdX = AimbotSilentConnections.TriggerbotHoldX or 0
-                local holdY = AimbotSilentConnections.TriggerbotHoldY or 0
+                local holdX = __PlasmaRegs.AimbotSilentConnections.TriggerbotHoldX or 0
+                local holdY = __PlasmaRegs.AimbotSilentConnections.TriggerbotHoldY or 0
                 local virtualInputManager = Instance.new('VirtualInputManager')
                 virtualInputManager:SendMouseButtonEvent(holdX, holdY, 0, false, game, 1)
-                AimbotSilentConnections.TriggerbotHoldingMouse = false
-                AimbotSilentConnections.TriggerbotHoldX = nil
-                AimbotSilentConnections.TriggerbotHoldY = nil
+                __PlasmaRegs.AimbotSilentConnections.TriggerbotHoldingMouse = false
+                __PlasmaRegs.AimbotSilentConnections.TriggerbotHoldX = nil
+                __PlasmaRegs.AimbotSilentConnections.TriggerbotHoldY = nil
             end
 
-            AimbotBridge.ResetTriggerbotReactionState = function()
-                AimbotSilentConnections.TriggerbotTarget = nil
-                AimbotSilentConnections.TriggerbotTargetAcquiredAt = 0
+            __PlasmaRegs.AimbotBridge.ResetTriggerbotReactionState = function()
+                __PlasmaRegs.AimbotSilentConnections.TriggerbotTarget = nil
+                __PlasmaRegs.AimbotSilentConnections.TriggerbotTargetAcquiredAt = 0
             end
 
-            AimbotBridge.ResetCameraAimRandomState = function()
-                AimbotSilentConnections.CameraAimRandomTarget = nil
-                AimbotSilentConnections.CameraAimRandomPart = nil
+            __PlasmaRegs.AimbotBridge.ResetCameraAimRandomState = function()
+                __PlasmaRegs.AimbotSilentConnections.CameraAimRandomTarget = nil
+                __PlasmaRegs.AimbotSilentConnections.CameraAimRandomPart = nil
             end
 
             local function DisconnectAimbotSilentConnections()
                 ReleaseTriggerbotMouseHold()
 
                 for _, connectionName in ipairs({ 'Shot', 'ProjectileShot' }) do
-                    local connection = AimbotSilentConnections[connectionName]
+                    local connection = __PlasmaRegs.AimbotSilentConnections[connectionName]
                     if connection then
                         pcall(function()
                             connection:Disconnect()
@@ -22250,34 +22251,34 @@ ErrorReporter.set_game(GameName)
                     end
                 end
 
-                AimbotSilentConnections.Shot = nil
-                AimbotSilentConnections.ProjectileShot = nil
+                __PlasmaRegs.AimbotSilentConnections.Shot = nil
+                __PlasmaRegs.AimbotSilentConnections.ProjectileShot = nil
 
-                local hookedItem = AimbotSilentConnections.HookedItem
-                local originalStartShooting = AimbotSilentConnections.OriginalStartShooting
-                if hookedItem and originalStartShooting and hookedItem.StartShooting == AimbotSilentConnections.WrappedStartShooting then
+                local hookedItem = __PlasmaRegs.AimbotSilentConnections.HookedItem
+                local originalStartShooting = __PlasmaRegs.AimbotSilentConnections.OriginalStartShooting
+                if hookedItem and originalStartShooting and hookedItem.StartShooting == __PlasmaRegs.AimbotSilentConnections.WrappedStartShooting then
                     hookedItem.StartShooting = RivalsModsState.ResolveGunStartShootingBase(originalStartShooting)
                 end
 
-                AimbotSilentConnections.HookedItem = nil
-                AimbotSilentConnections.OriginalStartShooting = nil
-                AimbotSilentConnections.WrappedStartShooting = nil
+                __PlasmaRegs.AimbotSilentConnections.HookedItem = nil
+                __PlasmaRegs.AimbotSilentConnections.OriginalStartShooting = nil
+                __PlasmaRegs.AimbotSilentConnections.WrappedStartShooting = nil
             end
 
             local function ResetAimbotRuntimeState()
                 DisconnectAimbotSilentConnections()
-                AimbotSilentState.Item = nil
-                AimbotSilentState.HookTarget = nil
-                AimbotSilentState.HookTargetCapturedAt = 0
-                AimbotSilentState.ShotPrimeDepth = 0
+                __PlasmaRegs.AimbotSilentState.Item = nil
+                __PlasmaRegs.AimbotSilentState.HookTarget = nil
+                __PlasmaRegs.AimbotSilentState.HookTargetCapturedAt = 0
+                __PlasmaRegs.AimbotSilentState.ShotPrimeDepth = 0
             end
 
             local function EnsureAimbotSilentConnections(item)
-                local state = AimbotSilentState
+                local state = __PlasmaRegs.AimbotSilentState
                 if state.Item ~= item then
                     DisconnectAimbotSilentConnections()
                     state.Item = item
-                    state.LastShot = AimbotBridge.ReadAimbotLastShot(item)
+                    state.LastShot = __PlasmaRegs.AimbotBridge.ReadAimbotLastShot(item)
                     state.LastShotChangedAt = 0
                     state.ShotSignalAt = 0
                     state.ProjectileShotAt = 0
@@ -22289,15 +22290,15 @@ ErrorReporter.set_game(GameName)
                     return
                 end
 
-                if not AimbotSilentConnections.Shot and type(item.Shot) == 'table' and type(item.Shot.Connect) == 'function' then
-                    AimbotSilentConnections.Shot = item.Shot:Connect(GuardRivalsCallback('Aimbot_Shot', function()
-                        AimbotSilentState.ShotSignalAt = tick()
+                if not __PlasmaRegs.AimbotSilentConnections.Shot and type(item.Shot) == 'table' and type(item.Shot.Connect) == 'function' then
+                    __PlasmaRegs.AimbotSilentConnections.Shot = item.Shot:Connect(__PlasmaRegs.GuardRivalsCallback('Aimbot_Shot', function()
+                        __PlasmaRegs.AimbotSilentState.ShotSignalAt = tick()
                     end))
                 end
 
-                if not AimbotSilentConnections.ProjectileShot and type(item.ProjectileShot) == 'table' and type(item.ProjectileShot.Connect) == 'function' then
-                    AimbotSilentConnections.ProjectileShot = item.ProjectileShot:Connect(GuardRivalsCallback('Aimbot_ProjectileShot', function()
-                        AimbotSilentState.ProjectileShotAt = tick()
+                if not __PlasmaRegs.AimbotSilentConnections.ProjectileShot and type(item.ProjectileShot) == 'table' and type(item.ProjectileShot.Connect) == 'function' then
+                    __PlasmaRegs.AimbotSilentConnections.ProjectileShot = item.ProjectileShot:Connect(__PlasmaRegs.GuardRivalsCallback('Aimbot_ProjectileShot', function()
+                        __PlasmaRegs.AimbotSilentState.ProjectileShotAt = tick()
                     end))
                 end
             end
@@ -22347,14 +22348,14 @@ ErrorReporter.set_game(GameName)
                 return math.clamp(cacheWindow, 1 / 60, 0.08)
             end
 
-            AimbotBridge.ResolveAimbotSilentDebugEnabled = ResolveAimbotSilentDebugEnabled
-            AimbotBridge.ReadAimbotSilentToggle = ReadAimbotSilentToggle
-            AimbotBridge.DisconnectAimbotSilentConnections = DisconnectAimbotSilentConnections
-            AimbotBridge.ResetAimbotRuntimeState = ResetAimbotRuntimeState
-            AimbotBridge.EnsureAimbotSilentConnections = EnsureAimbotSilentConnections
-            AimbotBridge.ResolveAimbotSilentHoldWindow = ResolveAimbotSilentHoldWindow
-            AimbotBridge.ResolveAimbotSilentHookTargetCacheWindow = ResolveAimbotSilentHookTargetCacheWindow
-            AimbotBridge.ReleaseTriggerbotMouseHold = ReleaseTriggerbotMouseHold
+            __PlasmaRegs.AimbotBridge.ResolveAimbotSilentDebugEnabled = ResolveAimbotSilentDebugEnabled
+            __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle = ReadAimbotSilentToggle
+            __PlasmaRegs.AimbotBridge.DisconnectAimbotSilentConnections = DisconnectAimbotSilentConnections
+            __PlasmaRegs.AimbotBridge.ResetAimbotRuntimeState = ResetAimbotRuntimeState
+            __PlasmaRegs.AimbotBridge.EnsureAimbotSilentConnections = EnsureAimbotSilentConnections
+            __PlasmaRegs.AimbotBridge.ResolveAimbotSilentHoldWindow = ResolveAimbotSilentHoldWindow
+            __PlasmaRegs.AimbotBridge.ResolveAimbotSilentHookTargetCacheWindow = ResolveAimbotSilentHookTargetCacheWindow
+            __PlasmaRegs.AimbotBridge.ReleaseTriggerbotMouseHold = ReleaseTriggerbotMouseHold
             end
 
             RivalsRuntimeBridge.Flickbot = {
@@ -23337,7 +23338,7 @@ ErrorReporter.set_game(GameName)
                     RunService:BindToRenderStep(
                         'PlasmaStretchedResolution',
                         Enum.RenderPriority.Camera.Value + 1,
-                        GuardRivalsCallback('WorldVisuals_StretchedResolution', world.UpdateStretchedResolution)
+                        __PlasmaRegs.GuardRivalsCallback('WorldVisuals_StretchedResolution', world.UpdateStretchedResolution)
                     )
                 end
             end
@@ -24156,7 +24157,7 @@ ErrorReporter.set_game(GameName)
                 local seen = { Character = {}, Arms = {}, Item = {} }
                 visuals.AppendUniqueRoot(scopes.Character, seen.Character, LP.Character)
 
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 local equippedItem = fighter and fighter.EquippedItem or nil
                 local clientViewModel = type(equippedItem) == 'table'
                     and (rawget(equippedItem, '_ViewModel') or rawget(equippedItem, 'ViewModel')) or nil
@@ -24772,7 +24773,7 @@ ErrorReporter.set_game(GameName)
                     if os.clock() - (RivalsRuntimeBridge.LastAimbotSweepAt or 0) <= 0.05 then
                         targetInfo = RivalsRuntimeBridge.LastAimbotSweepTarget
                     else
-                        targetInfo = RivalsRuntimeBridge.GetBestAimbotTarget(true, AimbotBridge.IsAimbotIgnoreFovEnabled())
+                        targetInfo = RivalsRuntimeBridge.GetBestAimbotTarget(true, __PlasmaRegs.AimbotBridge.IsAimbotIgnoreFovEnabled())
                     end
                     local camera = Workspace.CurrentCamera
                     if targetInfo and targetInfo.worldPosition and camera then
@@ -25250,7 +25251,7 @@ ErrorReporter.set_game(GameName)
             -- because their creation Refresh runs _Update through the wrapper. The walk
             -- happens at toggle time only, so there is no recurring cost.
             function RivalsRuntimeBridge.NativeRemovals.EachItemCrosshair(callback)
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 for _, item in pairs(type(fighter) == 'table' and rawget(fighter, 'Items') or {}) do
                     local interface = type(item) == 'table' and rawget(item, 'ItemInterface') or nil
                     local mouse = type(interface) == 'table' and rawget(interface, 'Mouse') or nil
@@ -25269,7 +25270,7 @@ ErrorReporter.set_game(GameName)
             -- carries EquippedItemID strings, so Get returns nil and the gate would
             -- never open (live-proven with Fists equipped).
             function RivalsRuntimeBridge.NativeRemovals.IsNativeCrosshairActive()
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 if type(fighter) ~= 'table' then
                     return false
                 end
@@ -25554,7 +25555,7 @@ ErrorReporter.set_game(GameName)
             -- after the startup barrier.
             function RivalsRuntimeBridge.ReplicateHook.Reserve(enumNames)
                 local hook = RivalsRuntimeBridge.ReplicateHook
-                local enumLibrary = ResolveEnumLibrary()
+                local enumLibrary = __PlasmaRegs.ResolveEnumLibrary()
                 if not enumLibrary or type(enumLibrary.ToEnum) ~= 'function' then
                     return nil
                 end
@@ -25619,7 +25620,7 @@ ErrorReporter.set_game(GameName)
                 if type(original) ~= 'function' then
                     return false
                 end
-                local enumLibrary = ResolveEnumLibrary()
+                local enumLibrary = __PlasmaRegs.ResolveEnumLibrary()
                 if not enumLibrary or type(enumLibrary.FromEnum) ~= 'function' then
                     return false
                 end
@@ -25731,7 +25732,7 @@ ErrorReporter.set_game(GameName)
                 if type(value) ~= 'string' then
                     return nil
                 end
-                local enumLibrary = ResolveEnumLibrary()
+                local enumLibrary = __PlasmaRegs.ResolveEnumLibrary()
                 if not enumLibrary or type(enumLibrary.FromEnum) ~= 'function' then
                     return nil
                 end
@@ -25773,7 +25774,7 @@ ErrorReporter.set_game(GameName)
                             if hook.DecodeArg(packet.args[1]) ~= 'BurnEffect' then
                                 return
                             end
-                            local fighter = ResolveLocalFighter()
+                            local fighter = __PlasmaRegs.ResolveLocalFighter()
                             if not fighter then
                                 return
                             end
@@ -26245,7 +26246,7 @@ ErrorReporter.set_game(GameName)
                 if movement.MechanicsController then
                     return movement.MechanicsController
                 end
-                if not IsReplicatedStateReady() then
+                if not __PlasmaRegs.IsReplicatedStateReady() then
                     return nil
                 end
                 local playerScripts = LP:FindFirstChild('PlayerScripts')
@@ -26337,7 +26338,7 @@ ErrorReporter.set_game(GameName)
 
             function RivalsRuntimeBridge.Movement.LaunchLongJump()
                 local movement = RivalsRuntimeBridge.Movement
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 local entity = type(fighter) == 'table' and rawget(fighter, 'Entity') or nil
                 if not entity and fighter and type(fighter.GetEntity) == 'function' then
                     local ok, value = pcall(fighter.GetEntity, fighter)
@@ -26465,8 +26466,8 @@ ErrorReporter.set_game(GameName)
                 if spoof.Controller then
                     return spoof.Controller
                 end
-                if not ReplicatedStateReady then
-                    BeginReplicatedStateBoot()
+                if not __PlasmaRegs.ReplicatedStateReady then
+                    __PlasmaRegs.BeginReplicatedStateBoot()
                     return nil
                 end
                 local playerScripts = LP:FindFirstChild('PlayerScripts')
@@ -26493,7 +26494,7 @@ ErrorReporter.set_game(GameName)
             end
 
             function RivalsRuntimeBridge.DeviceSpoof.ResolveReplicateControls()
-                local fighterController = ResolveFighterController()
+                local fighterController = __PlasmaRegs.ResolveFighterController()
                 if type(fighterController) ~= 'table' then
                     return nil, nil
                 end
@@ -26778,11 +26779,11 @@ ErrorReporter.set_game(GameName)
                 end
                 spoofer.Started = true
                 spoofer.LifecycleConnections[#spoofer.LifecycleConnections + 1] =
-                    Players.PlayerAdded:Connect(GuardRivalsCallback('PlayerSpoofer_PlayerAdded', function(player)
+                    Players.PlayerAdded:Connect(__PlasmaRegs.GuardRivalsCallback('PlayerSpoofer_PlayerAdded', function(player)
                         spoofer.Apply(player)
                     end))
                 spoofer.LifecycleConnections[#spoofer.LifecycleConnections + 1] =
-                    Players.PlayerRemoving:Connect(GuardRivalsCallback('PlayerSpoofer_PlayerRemoving', function(player)
+                    Players.PlayerRemoving:Connect(__PlasmaRegs.GuardRivalsCallback('PlayerSpoofer_PlayerRemoving', function(player)
                         spoofer.Cleanup(player)
                     end))
             end
@@ -27346,7 +27347,7 @@ ErrorReporter.set_game(GameName)
                 end
                 local environmentId = character:GetAttribute('EnvironmentID')
                 if environmentId == nil then
-                    local fighter = ResolveLocalFighter()
+                    local fighter = __PlasmaRegs.ResolveLocalFighter()
                     local data = type(fighter) == 'table' and rawget(fighter, 'Data') or nil
                     environmentId = type(data) == 'table' and rawget(data, 'EnvironmentID') or nil
                 end
@@ -27366,7 +27367,7 @@ ErrorReporter.set_game(GameName)
                 local playerScripts = LP:FindFirstChild('PlayerScripts')
                 local controllers = playerScripts and playerScripts:FindFirstChild('Controllers')
                 local duelModule = controllers and controllers:FindFirstChild('DuelController')
-                if duelModule and IsReplicatedStateReady() then
+                if duelModule and __PlasmaRegs.IsReplicatedStateReady() then
                     local ok, duelController = pcall(require, duelModule)
                     local duel = ok and type(duelController) == 'table' and duelController.CurrentObject or nil
                     if duel and type(duel.GetMapName) == 'function' then
@@ -27406,7 +27407,7 @@ ErrorReporter.set_game(GameName)
 
             function RivalsRuntimeBridge.MovementRecorder.IsRoundActive()
                 local recorder = RivalsRuntimeBridge.MovementRecorder
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 local data = type(fighter) == 'table' and rawget(fighter, 'Data') or nil
                 if type(data) == 'table' and rawget(data, 'IsInShootingRange') == true then
                     return true
@@ -27438,7 +27439,7 @@ ErrorReporter.set_game(GameName)
                         recorder.InputLibrary = ok and type(library) == 'table' and library or nil
                     end
                 end
-                if not recorder.MechanicsController and IsReplicatedStateReady() then
+                if not recorder.MechanicsController and __PlasmaRegs.IsReplicatedStateReady() then
                     local playerScripts = LP:FindFirstChild('PlayerScripts')
                     local controllers = playerScripts and playerScripts:FindFirstChild('Controllers')
                     local mechanicsModule = controllers and controllers:FindFirstChild('MechanicsController')
@@ -27516,7 +27517,7 @@ ErrorReporter.set_game(GameName)
                 if not active then
                     return
                 end
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 local item = recorder.ResolveEquippedItem(fighter)
                 local itemName = recorder.ResolveItemName(item)
                 if itemName then
@@ -27579,11 +27580,11 @@ ErrorReporter.set_game(GameName)
                 local recorder = RivalsRuntimeBridge.MovementRecorder
                 recorder.DisconnectRecordingInputs()
                 recorder.InputConnections = {
-                    UserInputService.InputBegan:Connect(GuardRivalsCallback(
+                    UserInputService.InputBegan:Connect(__PlasmaRegs.GuardRivalsCallback(
                         'MovementRecorder_InputBegan', function(input, gameProcessed)
                             recorder.HandleInput(input, gameProcessed, true)
                         end)),
-                    UserInputService.InputEnded:Connect(GuardRivalsCallback(
+                    UserInputService.InputEnded:Connect(__PlasmaRegs.GuardRivalsCallback(
                         'MovementRecorder_InputEnded', function(input, gameProcessed)
                             recorder.HandleInput(input, gameProcessed, false)
                         end)),
@@ -27622,7 +27623,7 @@ ErrorReporter.set_game(GameName)
                     end
                 end
 
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 local item = recorder.ResolveEquippedItem(fighter)
                 local equippedIndex = recorder.ResolveItemIndex(item, fighter)
                 if equippedIndex ~= active.LastEquippedIndex then
@@ -27668,7 +27669,7 @@ ErrorReporter.set_game(GameName)
                     recorder.Notify(recorder.Mode == 'Recording' and 'Already recording' or "Can't record while replaying")
                     return false
                 end
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 local item = recorder.ResolveEquippedItem(fighter)
                 local equippedIndex = recorder.ResolveItemIndex(item, fighter)
                 local equipCooldown = type(item) == 'table' and tonumber(rawget(item, '_equip_cooldown')) or nil
@@ -27755,7 +27756,7 @@ ErrorReporter.set_game(GameName)
 
             function RivalsRuntimeBridge.MovementRecorder.LoadoutFulfilled(recording)
                 local owned = {}
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 for _, item in ipairs(type(fighter) == 'table' and rawget(fighter, 'Items') or {}) do
                     local itemName = RivalsRuntimeBridge.MovementRecorder.ResolveItemName(item)
                     if itemName then
@@ -27789,7 +27790,7 @@ ErrorReporter.set_game(GameName)
                     recorder.Notify('Your loadout does not meet this recording')
                     return false
                 end
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 if recording.startEquippedIndex ~= nil and fighter and type(fighter.EquipItem) == 'function' then
                     task.spawn(function()
                         pcall(fighter.EquipItem, fighter, recording.startEquippedIndex)
@@ -28343,7 +28344,7 @@ ErrorReporter.set_game(GameName)
                 if enumToken ~= recorder.RoundToken then
                     return
                 end
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 local data = type(fighter) == 'table' and rawget(fighter, 'Data') or nil
                 if type(data) == 'table' and rawget(data, 'ObjectID') ~= objectId then
                     return
@@ -28360,14 +28361,14 @@ ErrorReporter.set_game(GameName)
                 recorder.RoundBindingPending = true
                 recorder.RoundBindingGeneration = recorder.RoundBindingGeneration + 1
                 local generation = recorder.RoundBindingGeneration
-                BeginReplicatedStateBoot()
-                task.spawn(GuardRivalsCallback('MovementRecorder_BindRound', function()
+                __PlasmaRegs.BeginReplicatedStateBoot()
+                task.spawn(__PlasmaRegs.GuardRivalsCallback('MovementRecorder_BindRound', function()
                     local deadline = tick() + 30
-                    while generation == recorder.RoundBindingGeneration and not ReplicatedStateReady
+                    while generation == recorder.RoundBindingGeneration and not __PlasmaRegs.ReplicatedStateReady
                         and tick() < deadline do
                         task.wait(0.1)
                     end
-                    local enumLibrary = ResolveEnumLibrary()
+                    local enumLibrary = __PlasmaRegs.ResolveEnumLibrary()
                     local tokenOk, token = false, nil
                     if enumLibrary and enumLibrary._enum_builder_complete == true
                         and type(enumLibrary.ToEnum) == 'function' then
@@ -28382,7 +28383,7 @@ ErrorReporter.set_game(GameName)
                         recorder.RoundToken = token
                         Connections:disconnect({'MovementRecorder_RoundReplicate'})
                         Connections:register('MovementRecorder_RoundReplicate', replicate.OnClientEvent:Connect(
-                            GuardRivalsCallback('MovementRecorder_RoundReplicate', recorder.HandleReplicate)))
+                            __PlasmaRegs.GuardRivalsCallback('MovementRecorder_RoundReplicate', recorder.HandleReplicate)))
                     end
                     recorder.RoundBindingPending = false
                 end))
@@ -28921,19 +28922,19 @@ ErrorReporter.set_game(GameName)
                     for _, item in pairs(rawget(fighter, 'Items') or {}) do
                         local data = type(item) == 'table' and rawget(item, 'Data') or nil
                         local itemObjectId = type(data) == 'table' and rawget(data, 'ObjectID') or nil
-                        if (itemObjectId or ReadItemValue(item, 'ObjectID')) == objectId then
+                        if (itemObjectId or __PlasmaRegs.ReadItemValue(item, 'ObjectID')) == objectId then
                             return item
                         end
                     end
                     return nil
                 end
 
-                local item = findIn(ResolveLocalFighter())
+                local item = findIn(__PlasmaRegs.ResolveLocalFighter())
                 if item then
                     return item
                 end
 
-                local fighterController = ResolveFighterController()
+                local fighterController = __PlasmaRegs.ResolveFighterController()
                 for _, fighter in pairs(fighterController and rawget(fighterController, 'Objects') or {}) do
                     item = findIn(fighter)
                     if item then
@@ -29116,7 +29117,7 @@ ErrorReporter.set_game(GameName)
             function RivalsRuntimeBridge.CombatFeedback.ResolveFighterObjectId(fighter)
                 local data = type(fighter) == 'table' and rawget(fighter, 'Data') or nil
                 local objectId = type(data) == 'table' and rawget(data, 'ObjectID') or nil
-                return objectId or ReadFighterValue(fighter, 'ObjectID')
+                return objectId or __PlasmaRegs.ReadFighterValue(fighter, 'ObjectID')
             end
 
             function RivalsRuntimeBridge.CombatFeedback.ResolveCharacterByObjectId(objectId)
@@ -29124,8 +29125,8 @@ ErrorReporter.set_game(GameName)
                 -- Fighters cover real players; practice-range dummies live in the
                 -- enemy registry, so search both.
                 local controllers = {}
-                controllers[#controllers + 1] = ResolveFighterController()
-                controllers[#controllers + 1] = ResolveEnemyController()
+                controllers[#controllers + 1] = __PlasmaRegs.ResolveFighterController()
+                controllers[#controllers + 1] = __PlasmaRegs.ResolveEnemyController()
                 for _, controller in ipairs(controllers) do
                     for _, subject in ipairs(controller.Objects or {}) do
                         if feedback.ResolveFighterObjectId(subject) == objectId then
@@ -29248,7 +29249,7 @@ ErrorReporter.set_game(GameName)
                 if effectName == 'ShootEffect' and feedback.ReadToggle('P1S18T1') then
                     feedback.HandleShootEffect(objectId, packet[index + 1])
                 elseif effectName == 'DamageNumberEffect' and feedback.ReadToggle('P1S15T1') then
-                    local localFighter = ResolveLocalFighter()
+                    local localFighter = __PlasmaRegs.ResolveLocalFighter()
                     if not localFighter or feedback.ResolveFighterObjectId(localFighter) ~= objectId then
                         return
                     end
@@ -29262,7 +29263,7 @@ ErrorReporter.set_game(GameName)
                     end
                     feedback.HandleHit(damage, isHead == true and 'Head' or 'Body', character)
                 elseif effectName == 'EliminationEffect' and feedback.ReadToggle('P1S16T1') then
-                    local localFighter = ResolveLocalFighter()
+                    local localFighter = __PlasmaRegs.ResolveLocalFighter()
                     if not localFighter or feedback.ResolveFighterObjectId(localFighter) ~= objectId then
                         return
                     end
@@ -29294,7 +29295,7 @@ ErrorReporter.set_game(GameName)
 
             function RivalsRuntimeBridge.CombatFeedback.ResolveEnumTokens()
                 local feedback = RivalsRuntimeBridge.CombatFeedback
-                local enumLibrary = ResolveEnumLibrary()
+                local enumLibrary = __PlasmaRegs.ResolveEnumLibrary()
                 if not enumLibrary or enumLibrary._enum_builder_complete ~= true or type(enumLibrary.ToEnum) ~= 'function' then
                     return false
                 end
@@ -29327,15 +29328,15 @@ ErrorReporter.set_game(GameName)
                 feedback.BindingPending = true
                 feedback.BindingGeneration = feedback.BindingGeneration + 1
                 local generation = feedback.BindingGeneration
-                BeginReplicatedStateBoot()
-                task.spawn(GuardRivalsCallback('CombatFeedback_Bind', function()
+                __PlasmaRegs.BeginReplicatedStateBoot()
+                task.spawn(__PlasmaRegs.GuardRivalsCallback('CombatFeedback_Bind', function()
                     local deadline = tick() + 30
                     while feedback.IsEnabled() and feedback.BindingGeneration == generation
-                        and not ReplicatedStateReady and tick() < deadline do
+                        and not __PlasmaRegs.ReplicatedStateReady and tick() < deadline do
                         task.wait(0.1)
                     end
                     if not feedback.IsEnabled() or feedback.BindingGeneration ~= generation
-                        or not ReplicatedStateReady or not feedback.ResolveEnumTokens() then
+                        or not __PlasmaRegs.ReplicatedStateReady or not feedback.ResolveEnumTokens() then
                         feedback.BindingPending = false
                         return
                     end
@@ -29362,19 +29363,19 @@ ErrorReporter.set_game(GameName)
                         'CombatFeedback_EnemyReplicate', 'CombatFeedback_EnemyReplicateUnreliable'})
                     if replicate then
                         Connections:register('CombatFeedback_Replicate', replicate.OnClientEvent:Connect(
-                            GuardRivalsCallback('CombatFeedback_Replicate', feedback.HandleReplicate)))
+                            __PlasmaRegs.GuardRivalsCallback('CombatFeedback_Replicate', feedback.HandleReplicate)))
                     end
                     if unreliable then
                         Connections:register('CombatFeedback_ReplicateUnreliable', unreliable.OnClientEvent:Connect(
-                            GuardRivalsCallback('CombatFeedback_ReplicateUnreliable', feedback.HandleReplicate)))
+                            __PlasmaRegs.GuardRivalsCallback('CombatFeedback_ReplicateUnreliable', feedback.HandleReplicate)))
                     end
                     if enemyReplicate then
                         Connections:register('CombatFeedback_EnemyReplicate', enemyReplicate.OnClientEvent:Connect(
-                            GuardRivalsCallback('CombatFeedback_EnemyReplicate', feedback.HandleReplicate)))
+                            __PlasmaRegs.GuardRivalsCallback('CombatFeedback_EnemyReplicate', feedback.HandleReplicate)))
                     end
                     if enemyUnreliable then
                         Connections:register('CombatFeedback_EnemyReplicateUnreliable', enemyUnreliable.OnClientEvent:Connect(
-                            GuardRivalsCallback('CombatFeedback_EnemyReplicateUnreliable', feedback.HandleReplicate)))
+                            __PlasmaRegs.GuardRivalsCallback('CombatFeedback_EnemyReplicateUnreliable', feedback.HandleReplicate)))
                     end
                     feedback.BindingPending = false
                     feedback.BindingConnected = true
@@ -29501,17 +29502,17 @@ ErrorReporter.set_game(GameName)
                         local ok, v = pcall(fn)
                         return ok and v == true
                     end
-                    local fighter = ResolveLocalFighter()
+                    local fighter = __PlasmaRegs.ResolveLocalFighter()
                     local entity = fighter and fighter.Entity
                     local liveChar = LP and LP.Character
                     local duel = FighterDataCache and FighterDataCache.LocalDuel or nil
                     local localReadyState = RivalsRuntimeBridge.LocalReadyState
                     local rangeCount, dummyCount = 0, 0
-                    for _ in pairs(TrackedRangeTargets) do rangeCount = rangeCount + 1 end
-                    for _ in pairs(TrackedPracticeDummies) do dummyCount = dummyCount + 1 end
+                    for _ in pairs(__PlasmaRegs.TrackedRangeTargets) do rangeCount = rangeCount + 1 end
+                    for _ in pairs(__PlasmaRegs.TrackedPracticeDummies) do dummyCount = dummyCount + 1 end
                     return {
-                        cameraReady = safeBool(IsAimbotCameraReady),
-                        gameReady = safeBool(IsAimbotGameReady),
+                        cameraReady = safeBool(__PlasmaRegs.IsAimbotCameraReady),
+                        gameReady = safeBool(__PlasmaRegs.IsAimbotGameReady),
                         charInWorkspace = liveChar ~= nil and liveChar.Parent == Workspace,
                         entityInWorld = type(entity) == 'table' and rawget(entity, '_is_in_world') == true,
                         invincible = type(entity) == 'table' and type(entity.Data) == 'table' and entity.Data.IsInvincible == true,
@@ -29645,16 +29646,16 @@ ErrorReporter.set_game(GameName)
             do
 
             local ResolveAimbotSilentHookTarget = function(item)
-                local state = AimbotSilentState
+                local state = __PlasmaRegs.AimbotSilentState
                 local now = tick()
-                local cacheWindow = AimbotBridge.ResolveAimbotSilentHookTargetCacheWindow(item)
+                local cacheWindow = __PlasmaRegs.AimbotBridge.ResolveAimbotSilentHookTargetCacheWindow(item)
                 local cachedTarget = state.HookTarget
 
                 if cachedTarget and state.HookTargetCapturedAt > 0 and (now - state.HookTargetCapturedAt) <= cacheWindow then
                     local aimPart = Options.P2S1D2 and Options.P2S1D2.Value or 'Auto'
-                    local mousePosition = AimbotBridge.GetAimbotPointerPosition()
-                    local maxDistance = DEFAULT_ESP_MAX_DISTANCE
-                    local refreshedTarget = RivalsRuntimeBridge.RefreshAimbotTargetInfo(cachedTarget, aimPart, mousePosition, maxDistance, AIMBOT_VISIBILITY_CACHE_PROFILE)
+                    local mousePosition = __PlasmaRegs.AimbotBridge.GetAimbotPointerPosition()
+                    local maxDistance = __PlasmaRegs.DEFAULT_ESP_MAX_DISTANCE
+                    local refreshedTarget = RivalsRuntimeBridge.RefreshAimbotTargetInfo(cachedTarget, aimPart, mousePosition, maxDistance, __PlasmaRegs.AIMBOT_VISIBILITY_CACHE_PROFILE)
                     if refreshedTarget then
                         state.HookTarget = refreshedTarget
                         return refreshedTarget
@@ -29668,23 +29669,23 @@ ErrorReporter.set_game(GameName)
             end
 
             local ShouldBypassAimbotSilentReloadBlock = function(item, state, holdWindow, now, queuePending, inputSpammingFlag)
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T6', true) and queuePending and not (AimbotBridge.ReadAimbotSilentToggle('P9S2T7', true) and inputSpammingFlag) then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T6', true) and queuePending and not (__PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T7', true) and inputSpammingFlag) then
                     return true
                 end
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T14', true) and holdWindow > 0 and state.ShotSignalAt > 0 and (now - state.ShotSignalAt) <= holdWindow then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T14', true) and holdWindow > 0 and state.ShotSignalAt > 0 and (now - state.ShotSignalAt) <= holdWindow then
                     return true
                 end
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T15', true) and holdWindow > 0 and state.ProjectileShotAt > 0 and (now - state.ProjectileShotAt) <= holdWindow then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T15', true) and holdWindow > 0 and state.ProjectileShotAt > 0 and (now - state.ProjectileShotAt) <= holdWindow then
                     return true
                 end
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T16', true) and item and rawget(item, '_is_using') then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T16', true) and item and rawget(item, '_is_using') then
                     return true
                 end
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T17', true) and item and rawget(item, '_is_throwing') then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T17', true) and item and rawget(item, '_is_throwing') then
                     return true
                 end
 
@@ -29692,71 +29693,71 @@ ErrorReporter.set_game(GameName)
             end
 
             local EvaluateAimbotSilentRuntime = function(item, shootInputHeld)
-                AimbotBridge.EnsureAimbotSilentConnections(item)
+                __PlasmaRegs.AimbotBridge.EnsureAimbotSilentConnections(item)
 
-                local state = AimbotSilentState
-                local lastShot = AimbotBridge.ReadAimbotLastShot(item)
+                local state = __PlasmaRegs.AimbotSilentState
+                local lastShot = __PlasmaRegs.AimbotBridge.ReadAimbotLastShot(item)
                 if type(lastShot) == 'number' and type(state.LastShot) == 'number' and lastShot > state.LastShot then
                     state.LastShotChangedAt = tick()
                 end
                 state.LastShot = lastShot
 
                 local info = item and item.Info or nil
-                local shootRemaining = AimbotBridge.ReadAimbotShootRemaining(item)
-                local reloadRemaining = AimbotBridge.ReadAimbotReloadRemaining(item)
+                local shootRemaining = __PlasmaRegs.AimbotBridge.ReadAimbotShootRemaining(item)
+                local reloadRemaining = __PlasmaRegs.AimbotBridge.ReadAimbotReloadRemaining(item)
                 local burstCount = type(item and rawget(item, '_burst_count')) == 'number' and rawget(item, '_burst_count') or 0
                 local queuePending = item and rawget(item, '_is_input_queueing') == true
-                local isCharging = AimbotBridge.ReadAimbotIsCharging(item)
+                local isCharging = __PlasmaRegs.AimbotBridge.ReadAimbotIsCharging(item)
                 local inputSpammingFlag = info and info.InputSpammingEnabled and info.InputSpammingEnabled.StartShooting
-                local holdWindow = AimbotBridge.ResolveAimbotSilentHoldWindow(item)
+                local holdWindow = __PlasmaRegs.AimbotBridge.ResolveAimbotSilentHoldWindow(item)
                 local now = tick()
                 local reasons = {}
                 local shouldAim = true
                 local blockedReason = nil
                 local bypassReloadBlock = ShouldBypassAimbotSilentReloadBlock(item, state, holdWindow, now, queuePending, inputSpammingFlag)
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T2', true) and shootInputHeld and reloadRemaining > 0 and not isCharging and not bypassReloadBlock then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T2', true) and shootInputHeld and reloadRemaining > 0 and not isCharging and not bypassReloadBlock then
                     blockedReason = 'reload_cooldown'
                     shouldAim = false
                 end
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T18', true) and isCharging then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T18', true) and isCharging then
                     reasons[#reasons + 1] = 'is_charging'
                 end
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T3', true) and shootRemaining > 0 then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T3', true) and shootRemaining > 0 then
                     reasons[#reasons + 1] = 'shoot_cooldown'
                 end
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T4', true) and holdWindow > 0 and state.LastShotChangedAt > 0 and (now - state.LastShotChangedAt) <= holdWindow then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T4', true) and holdWindow > 0 and state.LastShotChangedAt > 0 and (now - state.LastShotChangedAt) <= holdWindow then
                     reasons[#reasons + 1] = 'last_shot'
                 end
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T5', true) and burstCount > 0 then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T5', true) and burstCount > 0 then
                     reasons[#reasons + 1] = 'burst_count'
                 end
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T6', true) and queuePending and not (AimbotBridge.ReadAimbotSilentToggle('P9S2T7', true) and inputSpammingFlag) then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T6', true) and queuePending and not (__PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T7', true) and inputSpammingFlag) then
                     reasons[#reasons + 1] = 'queue_pending'
                 end
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T9', true) and type(info and info.ShootBurst) == 'number' and info.ShootBurst > 1 and burstCount > 0 then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T9', true) and type(info and info.ShootBurst) == 'number' and info.ShootBurst > 1 and burstCount > 0 then
                     reasons[#reasons + 1] = 'shoot_burst_info'
                 end
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T14', true) and holdWindow > 0 and state.ShotSignalAt > 0 and (now - state.ShotSignalAt) <= holdWindow then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T14', true) and holdWindow > 0 and state.ShotSignalAt > 0 and (now - state.ShotSignalAt) <= holdWindow then
                     reasons[#reasons + 1] = 'shot_signal'
                 end
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T15', true) and holdWindow > 0 and state.ProjectileShotAt > 0 and (now - state.ProjectileShotAt) <= holdWindow then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T15', true) and holdWindow > 0 and state.ProjectileShotAt > 0 and (now - state.ProjectileShotAt) <= holdWindow then
                     reasons[#reasons + 1] = 'projectile_signal'
                 end
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T16', true) and item and rawget(item, '_is_using') then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T16', true) and item and rawget(item, '_is_using') then
                     reasons[#reasons + 1] = 'is_using'
                 end
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T17', true) and item and rawget(item, '_is_throwing') then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T17', true) and item and rawget(item, '_is_throwing') then
                     reasons[#reasons + 1] = 'is_throwing'
                 end
 
@@ -29800,7 +29801,7 @@ ErrorReporter.set_game(GameName)
             end
 
             local EnsureAimbotStatusNotification = function(description)
-                if AimbotStatusNotification then
+                if __PlasmaRegs.AimbotStatusNotification then
                     return true
                 end
 
@@ -29811,7 +29812,7 @@ ErrorReporter.set_game(GameName)
                 })
 
                 if notification then
-                    AimbotStatusNotification = notification
+                    __PlasmaRegs.AimbotStatusNotification = notification
                     return true
                 end
                 return false
@@ -29825,14 +29826,14 @@ ErrorReporter.set_game(GameName)
             end
 
             local DestroyAimbotStatusNotification = function()
-                if AimbotStatusNotification then
+                if __PlasmaRegs.AimbotStatusNotification then
                     pcall(function()
-                        AimbotStatusNotification:Destroy()
+                        __PlasmaRegs.AimbotStatusNotification:Destroy()
                     end)
-                    AimbotStatusNotification = nil
+                    __PlasmaRegs.AimbotStatusNotification = nil
                 end
-                AimbotStatusKey = nil
-                AimbotStatusDescription = nil
+                __PlasmaRegs.AimbotStatusKey = nil
+                __PlasmaRegs.AimbotStatusDescription = nil
             end
 
             local NotifyAimbotStatus = function(statusKey, description, force)
@@ -29843,7 +29844,7 @@ ErrorReporter.set_game(GameName)
                 end
 
                 description = tostring(description or 'Idle')
-                if AimbotStatusKey == statusKey and AimbotStatusDescription == description then
+                if __PlasmaRegs.AimbotStatusKey == statusKey and __PlasmaRegs.AimbotStatusDescription == description then
                     return
                 end
 
@@ -29851,20 +29852,20 @@ ErrorReporter.set_game(GameName)
                     return
                 end
 
-                if AimbotStatusDescription ~= description then
+                if __PlasmaRegs.AimbotStatusDescription ~= description then
                     pcall(function()
-                        AimbotStatusNotification:ChangeDescription(description)
+                        __PlasmaRegs.AimbotStatusNotification:ChangeDescription(description)
                     end)
                 end
 
-                AimbotStatusKey = statusKey
-                AimbotStatusDescription = description
+                __PlasmaRegs.AimbotStatusKey = statusKey
+                __PlasmaRegs.AimbotStatusDescription = description
             end
 
             local BuildAimbotSilentStatus = function(targetInfo, evaluation)
                 local targetName = targetInfo and targetInfo.displayName or 'No target'
 
-                if not AimbotBridge.ResolveAimbotSilentDebugEnabled() then
+                if not __PlasmaRegs.AimbotBridge.ResolveAimbotSilentDebugEnabled() then
                     if evaluation.blockedReason then
                         return string.format('Silent Camera blocked: %s', evaluation.blockedReason)
                     end
@@ -29885,19 +29886,19 @@ ErrorReporter.set_game(GameName)
                     ),
                 }
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T7', true) then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T7', true) then
                     lines[#lines + 1] = string.format('InputSpam: %s', tostring(evaluation.inputSpammingFlag))
                 end
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T12', false) then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T12', false) then
                     lines[#lines + 1] = string.format('AimScopePercent: %s', tostring(evaluation.aimScopePercent))
                 end
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T13', false) then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T13', false) then
                     lines[#lines + 1] = string.format('ToggleAimEnabled: %s', tostring(evaluation.toggleAimEnabled))
                 end
 
-                if AimbotBridge.ReadAimbotSilentToggle('P9S2T4', true) then
+                if __PlasmaRegs.AimbotBridge.ReadAimbotSilentToggle('P9S2T4', true) then
                     lines[#lines + 1] = string.format('LastShot: %s', FormatAimbotStatusNumber(evaluation.lastShot))
                 end
 
@@ -29917,7 +29918,7 @@ ErrorReporter.set_game(GameName)
                 end
 
                 if subject:IsA('BasePart') then
-                    if DedicatedAimbotHitboxPartNames[subject.Name] then
+                    if __PlasmaRegs.DedicatedAimbotHitboxPartNames[subject.Name] then
                         return {subject}
                     end
                     return {}
@@ -29959,7 +29960,7 @@ ErrorReporter.set_game(GameName)
 
                 local samples = {part.Position}
                 local useExtendedSampling = targetType == 'Players' or targetType == 'Practice Dummies'
-                useExtendedSampling = useExtendedSampling and DedicatedAimbotHitboxPartNames[part.Name]
+                useExtendedSampling = useExtendedSampling and __PlasmaRegs.DedicatedAimbotHitboxPartNames[part.Name]
 
                 if not useExtendedSampling then
                     return samples
@@ -29999,7 +30000,7 @@ ErrorReporter.set_game(GameName)
 
             local ResolveVisiblePointOnAimbotPart = function(subject, candidate, targetType)
                 for _, samplePoint in ipairs(GetAimbotTargetPartSamplePoints(candidate, targetType)) do
-                    if IsVisible(subject, candidate, samplePoint) then
+                    if __PlasmaRegs.IsVisible(subject, candidate, samplePoint) then
                         return samplePoint
                     end
                 end
@@ -30063,12 +30064,12 @@ ErrorReporter.set_game(GameName)
                         return profileId
                     end
 
-                    return AIMBOT_VISIBILITY_CACHE_PROFILE.Id
+                    return __PlasmaRegs.AIMBOT_VISIBILITY_CACHE_PROFILE.Id
                 end
 
                 local ReadCachedAimbotVisibility = function(subject, aimPart, cacheProfile)
                     local now = os.clock()
-                    local cachedByProfile = AimbotVisibilityCache[subject]
+                    local cachedByProfile = __PlasmaRegs.AimbotVisibilityCache[subject]
                     local profileId = ResolveVisibilityCacheProfileId(cacheProfile)
                     local cachedByAimPart = cachedByProfile and cachedByProfile[profileId]
                     local cachedEntry = cachedByAimPart and cachedByAimPart[aimPart]
@@ -30087,12 +30088,12 @@ ErrorReporter.set_game(GameName)
                         return
                     end
 
-                    local hiddenCacheWindow = cacheProfile and cacheProfile.HiddenWindow or AIMBOT_HIDDEN_CACHE_WINDOW
-                    local visibleCacheWindow = cacheProfile and cacheProfile.VisibleWindow or AIMBOT_VISIBLE_CACHE_WINDOW
+                    local hiddenCacheWindow = cacheProfile and cacheProfile.HiddenWindow or __PlasmaRegs.AIMBOT_HIDDEN_CACHE_WINDOW
+                    local visibleCacheWindow = cacheProfile and cacheProfile.VisibleWindow or __PlasmaRegs.AIMBOT_VISIBLE_CACHE_WINDOW
                     local cacheWindow = isVisible and visibleCacheWindow or hiddenCacheWindow
                     local profileId = ResolveVisibilityCacheProfileId(cacheProfile)
                     if cacheWindow <= 0 then
-                        local cachedByProfile = AimbotVisibilityCache[subject]
+                        local cachedByProfile = __PlasmaRegs.AimbotVisibilityCache[subject]
                         local cachedByAimPart = cachedByProfile and cachedByProfile[profileId]
                         if cachedByAimPart then
                             cachedByAimPart[aimPart] = nil
@@ -30100,10 +30101,10 @@ ErrorReporter.set_game(GameName)
                         return
                     end
 
-                    local cachedByProfile = AimbotVisibilityCache[subject]
+                    local cachedByProfile = __PlasmaRegs.AimbotVisibilityCache[subject]
                     if not cachedByProfile then
                         cachedByProfile = {}
-                        AimbotVisibilityCache[subject] = cachedByProfile
+                        __PlasmaRegs.AimbotVisibilityCache[subject] = cachedByProfile
                     end
 
                     local cachedByAimPart = cachedByProfile[profileId]
@@ -30121,7 +30122,7 @@ ErrorReporter.set_game(GameName)
                 end
 
                 ResolveVisibleAimbotTargetPart = function(subject, aimPart, targetType, cacheProfile)
-                    cacheProfile = cacheProfile or AIMBOT_VISIBILITY_CACHE_PROFILE
+                    cacheProfile = cacheProfile or __PlasmaRegs.AIMBOT_VISIBILITY_CACHE_PROFILE
                     if aimPart ~= 'Random' then
                         local cachedPart, cachedPoint, cachedVisible, hasCachedEntry = ReadCachedAimbotVisibility(subject, aimPart, cacheProfile)
                         if hasCachedEntry then
@@ -30153,7 +30154,7 @@ ErrorReporter.set_game(GameName)
                         return nil, nil, false
                     end
 
-                    cacheProfile = cacheProfile or AIMBOT_VISIBILITY_CACHE_PROFILE
+                    cacheProfile = cacheProfile or __PlasmaRegs.AIMBOT_VISIBILITY_CACHE_PROFILE
                     if aimPart ~= 'Random' then
                         local cachedPart, cachedPoint, cachedVisible, hasCachedEntry = ReadCachedAimbotVisibility(subject, aimPart, cacheProfile)
                         if hasCachedEntry then
@@ -30194,7 +30195,7 @@ ErrorReporter.set_game(GameName)
                         for _, samplePoint in ipairs(GetAimbotTargetPartSamplePoints(candidate, targetType)) do
                             if SamplePointPassesAimbotPrefilter(samplePoint) then
                                 fallbackPoint = samplePoint
-                                if IsVisible(subject, candidate, samplePoint) then
+                                if __PlasmaRegs.IsVisible(subject, candidate, samplePoint) then
                                     return samplePoint, true, true
                                 end
                             end
@@ -30219,7 +30220,7 @@ ErrorReporter.set_game(GameName)
                                     if SamplePointPassesAimbotPrefilter(samplePoint) then
                                         local samplePointOffset = samplePoint - closestOrigin
                                         local samplePointDistanceSquared = samplePointOffset:Dot(samplePointOffset)
-                                        if IsVisible(subject, candidate, samplePoint) then
+                                        if __PlasmaRegs.IsVisible(subject, candidate, samplePoint) then
                                             if not closestVisibleDistanceSquared or samplePointDistanceSquared < closestVisibleDistanceSquared then
                                                 closestVisiblePart = candidate
                                                 closestVisiblePoint = samplePoint
@@ -30333,7 +30334,7 @@ ErrorReporter.set_game(GameName)
                     return nil
                 end
 
-                if player and AimbotBridge.ShouldIgnoreAimbotKatanaDeflectTarget(player, AimbotBridge.ResolveAimbotEquippedItem()) then
+                if player and __PlasmaRegs.AimbotBridge.ShouldIgnoreAimbotKatanaDeflectTarget(player, __PlasmaRegs.AimbotBridge.ResolveAimbotEquippedItem()) then
                     RivalsRuntimeBridge.RecordTargetValidityRejection('katana_deflect', subject, player, targetType)
                     return nil
                 end
@@ -30344,9 +30345,9 @@ ErrorReporter.set_game(GameName)
                     return nil
                 end
 
-                maxDistance = maxDistance or DEFAULT_ESP_MAX_DISTANCE
+                maxDistance = maxDistance or __PlasmaRegs.DEFAULT_ESP_MAX_DISTANCE
                 if ignoreFov == nil then
-                    ignoreFov = AimbotBridge.IsAimbotIgnoreFovEnabled()
+                    ignoreFov = __PlasmaRegs.AimbotBridge.IsAimbotIgnoreFovEnabled()
                 end
                 if not ignoreFov and type(fovRadius) ~= 'number' then
                     fovRadius = Options.P2S1S2 and Options.P2S1S2.Value or 170
@@ -30355,7 +30356,7 @@ ErrorReporter.set_game(GameName)
                 allowHiddenTargets = allowHiddenTargets == true
                 requireVisible = requireVisible == true
 
-                local equippedItem = AimbotBridge.ResolveAimbotEquippedItem()
+                local equippedItem = __PlasmaRegs.AimbotBridge.ResolveAimbotEquippedItem()
                 local equippedInfo = equippedItem and equippedItem.Info or nil
                 local effectiveAimPart = ((equippedInfo and equippedInfo.Class == 'Melee') or (equippedInfo and equippedInfo.Type == 'Melee')) and 'Closest' or aimPart
                 local rootPosition = HumanoidRootPart and HumanoidRootPart.Position or nil
@@ -30427,7 +30428,7 @@ ErrorReporter.set_game(GameName)
                     -- mirrored projection makes screenDistance garbage) sort behind
                     -- everything on screen, by world distance among themselves.
                     selectionDistance = isOnScreen and screenDistance
-                        or (AIMBOT_OFFSCREEN_SELECTION_PENALTY + worldDistance),
+                        or (__PlasmaRegs.AIMBOT_OFFSCREEN_SELECTION_PENALTY + worldDistance),
                     displayName = resolvedDisplayName,
                     isVisible = isVisible,
                 }
@@ -30448,17 +30449,17 @@ ErrorReporter.set_game(GameName)
                     return nil
                 end
 
-                if targetInfo.player and not ShouldShow(targetInfo.player, false) then
+                if targetInfo.player and not __PlasmaRegs.ShouldShow(targetInfo.player, false) then
                     return nil
                 end
 
-                if targetInfo.player and AimbotBridge.ShouldIgnoreAimbotKatanaDeflectTarget(targetInfo.player, AimbotBridge.ResolveAimbotEquippedItem()) then
+                if targetInfo.player and __PlasmaRegs.AimbotBridge.ShouldIgnoreAimbotKatanaDeflectTarget(targetInfo.player, __PlasmaRegs.AimbotBridge.ResolveAimbotEquippedItem()) then
                     return nil
                 end
 
                 local subject = targetInfo.instance
                 if targetInfo.player then
-                    local fighter = TrackedFightersByPlayer[targetInfo.player]
+                    local fighter = __PlasmaRegs.TrackedFightersByPlayer[targetInfo.player]
                     local entity = fighter and fighter.Entity
                     subject = entity and entity.Model
                     -- Spawn-shield policy: shielded players are
@@ -30471,7 +30472,7 @@ ErrorReporter.set_game(GameName)
                         return nil
                     end
                 end
-                if ShouldIgnoreRivalsRiotShieldTarget(targetInfo.player, subject or (targetInfo.player and targetInfo.player.Character), AimbotBridge.ResolveAimbotEquippedItem()) then
+                if __PlasmaRegs.ShouldIgnoreRivalsRiotShieldTarget(targetInfo.player, subject or (targetInfo.player and targetInfo.player.Character), __PlasmaRegs.AimbotBridge.ResolveAimbotEquippedItem()) then
                     return nil
                 end
                 return BuildAimbotTargetInfo(subject, targetInfo.targetType, aimPart, mousePosition, targetInfo.player, maxDistance, nil, nil, nil, cacheProfile)
@@ -30530,18 +30531,18 @@ ErrorReporter.set_game(GameName)
             end
 
             local function ResolveCursorTriggerbotTarget()
-                EnsureAimbotTargetTracking()
+                __PlasmaRegs.EnsureAimbotTargetTracking()
 
                 local camera = Workspace.CurrentCamera
                 if not camera then
                     return nil
                 end
 
-                local mousePosition = AimbotBridge.GetAimbotPointerPosition()
+                local mousePosition = __PlasmaRegs.AimbotBridge.GetAimbotPointerPosition()
                 local ray = camera:ViewportPointToRay(mousePosition.X, mousePosition.Y)
                 local raycastParams = ResolveCursorTriggerbotRaycastParams()
 
-                local result = Workspace:Raycast(ray.Origin, ray.Direction * DEFAULT_ESP_MAX_DISTANCE, raycastParams)
+                local result = Workspace:Raycast(ray.Origin, ray.Direction * __PlasmaRegs.DEFAULT_ESP_MAX_DISTANCE, raycastParams)
                 local hitInstance = result and result.Instance
                 if not hitInstance then
                     return nil
@@ -30556,18 +30557,18 @@ ErrorReporter.set_game(GameName)
                 local player = Players:GetPlayerFromCharacter(subject)
                 if player then
                     -- Spawn-shield pre-track: track during invincibility, fire-gate runs at the trigger.
-                    if not ShouldShow(player, false) or ShouldIgnoreRivalsRiotShieldTarget(player, subject, AimbotBridge.ResolveAimbotEquippedItem()) then
+                    if not __PlasmaRegs.ShouldShow(player, false) or __PlasmaRegs.ShouldIgnoreRivalsRiotShieldTarget(player, subject, __PlasmaRegs.AimbotBridge.ResolveAimbotEquippedItem()) then
                         return nil
                     end
-                    return RivalsRuntimeBridge.BuildAimbotTargetInfo(subject, 'Players', aimPart, mousePosition, player, nil, nil, nil, nil, TRIGGERBOT_VISIBILITY_CACHE_PROFILE)
+                    return RivalsRuntimeBridge.BuildAimbotTargetInfo(subject, 'Players', aimPart, mousePosition, player, nil, nil, nil, nil, __PlasmaRegs.TRIGGERBOT_VISIBILITY_CACHE_PROFILE)
                 end
 
-                if TrackedRangeTargets[subject] then
-                    return RivalsRuntimeBridge.BuildAimbotTargetInfo(subject, 'Range Targets', aimPart, mousePosition, nil, nil, nil, nil, nil, TRIGGERBOT_VISIBILITY_CACHE_PROFILE)
+                if __PlasmaRegs.TrackedRangeTargets[subject] then
+                    return RivalsRuntimeBridge.BuildAimbotTargetInfo(subject, 'Range Targets', aimPart, mousePosition, nil, nil, nil, nil, nil, __PlasmaRegs.TRIGGERBOT_VISIBILITY_CACHE_PROFILE)
                 end
 
-                if TrackedPracticeDummies[subject] then
-                    return RivalsRuntimeBridge.BuildAimbotTargetInfo(subject, 'Practice Dummies', aimPart, mousePosition, nil, nil, nil, nil, nil, TRIGGERBOT_VISIBILITY_CACHE_PROFILE)
+                if __PlasmaRegs.TrackedPracticeDummies[subject] then
+                    return RivalsRuntimeBridge.BuildAimbotTargetInfo(subject, 'Practice Dummies', aimPart, mousePosition, nil, nil, nil, nil, nil, __PlasmaRegs.TRIGGERBOT_VISIBILITY_CACHE_PROFILE)
                 end
 
                 return nil
@@ -30583,8 +30584,8 @@ ErrorReporter.set_game(GameName)
             end
 
             local function ResolveTriggerbotShotInterval(item)
-                if MeleeFastFire.Enabled and IsMeleeFastFireItem(item) then
-                    return MeleeFastFire.IntervalSec
+                if __PlasmaRegs.MeleeFastFire.Enabled and IsMeleeFastFireItem(item) then
+                    return __PlasmaRegs.MeleeFastFire.IntervalSec
                 end
                 local info = item and item.Info or nil
                 local shotInterval = 0.05
@@ -30610,14 +30611,14 @@ ErrorReporter.set_game(GameName)
                 return math.max(0.05, shotInterval * weaponSpeedScale)
             end
 
-            AimbotBridge.IsShotImmediatelyReady = function(item)
+            __PlasmaRegs.AimbotBridge.IsShotImmediatelyReady = function(item)
                 if not item then return false end
                 local interval = ResolveTriggerbotShotInterval(item)
-                local lastAt = (MeleeFastFire.Enabled and IsMeleeFastFireItem(item)) and MeleeFastFire.LastShotAt or AimbotTriggerbotLastShotAt
+                local lastAt = (__PlasmaRegs.MeleeFastFire.Enabled and IsMeleeFastFireItem(item)) and __PlasmaRegs.MeleeFastFire.LastShotAt or __PlasmaRegs.AimbotTriggerbotLastShotAt
                 if (tick() - lastAt) < interval then return false end
-                if AimbotBridge.ReadAimbotReloadRemaining(item) > 0 then return false end
-                if AimbotBridge.ReadAimbotShootRemaining(item) > 0 then return false end
-                if AimbotBridge.ReadAimbotIsCharging(item) then return false end
+                if __PlasmaRegs.AimbotBridge.ReadAimbotReloadRemaining(item) > 0 then return false end
+                if __PlasmaRegs.AimbotBridge.ReadAimbotShootRemaining(item) > 0 then return false end
+                if __PlasmaRegs.AimbotBridge.ReadAimbotIsCharging(item) then return false end
                 return true
             end
 
@@ -30636,21 +30637,21 @@ ErrorReporter.set_game(GameName)
                 end
 
                 local now = tick()
-                local item = AimbotBridge.ResolveAimbotEquippedItem()
-                local isMelee = MeleeFastFire.Enabled and IsMeleeFastFireItem(item)
-                local floor = isMelee and MeleeFastFire.IntervalSec or 0.05
-                local lastAt = isMelee and MeleeFastFire.LastShotAt or AimbotTriggerbotLastShotAt
+                local item = __PlasmaRegs.AimbotBridge.ResolveAimbotEquippedItem()
+                local isMelee = __PlasmaRegs.MeleeFastFire.Enabled and IsMeleeFastFireItem(item)
+                local floor = isMelee and __PlasmaRegs.MeleeFastFire.IntervalSec or 0.05
+                local lastAt = isMelee and __PlasmaRegs.MeleeFastFire.LastShotAt or __PlasmaRegs.AimbotTriggerbotLastShotAt
                 if (now - lastAt) < floor then
                     return false
                 end
 
-                local pointerPosition = AimbotBridge.GetAimbotPointerPosition()
+                local pointerPosition = __PlasmaRegs.AimbotBridge.GetAimbotPointerPosition()
                 local virtualInputManager = Instance.new('VirtualInputManager')
                 virtualInputManager:SendMouseButtonEvent(pointerPosition.X, pointerPosition.Y, 0, true, game, 1)
                 if IsTriggerbotHoldItem(item) then
-                    AimbotSilentConnections.TriggerbotHoldingMouse = true
-                    AimbotSilentConnections.TriggerbotHoldX = pointerPosition.X
-                    AimbotSilentConnections.TriggerbotHoldY = pointerPosition.Y
+                    __PlasmaRegs.AimbotSilentConnections.TriggerbotHoldingMouse = true
+                    __PlasmaRegs.AimbotSilentConnections.TriggerbotHoldX = pointerPosition.X
+                    __PlasmaRegs.AimbotSilentConnections.TriggerbotHoldY = pointerPosition.Y
                 else
                     task.defer(function()
                         virtualInputManager:SendMouseButtonEvent(pointerPosition.X, pointerPosition.Y, 0, false, game, 1)
@@ -30658,66 +30659,66 @@ ErrorReporter.set_game(GameName)
                 end
 
                 if isMelee then
-                    MeleeFastFire.LastShotAt = now
+                    __PlasmaRegs.MeleeFastFire.LastShotAt = now
                 else
-                    AimbotTriggerbotLastShotAt = now
+                    __PlasmaRegs.AimbotTriggerbotLastShotAt = now
                 end
                 return true
             end
 
             local function TryTriggerbotShot(targetInfo, item, shouldPrime)
                 if not targetInfo or not item or AimbotInputState.LeftMouse then
-                    AimbotBridge.ReleaseTriggerbotMouseHold()
-                    AimbotBridge.ResetTriggerbotReactionState()
+                    __PlasmaRegs.AimbotBridge.ReleaseTriggerbotMouseHold()
+                    __PlasmaRegs.AimbotBridge.ResetTriggerbotReactionState()
                     return false
                 end
 
                 if not RivalsRuntimeBridge.IsReadyToFight() then
                     RivalsRuntimeBridge.LogDiagnosticEvent('Triggerbot', 'Refused: gate closed')
-                    AimbotBridge.ReleaseTriggerbotMouseHold()
-                    AimbotBridge.ResetTriggerbotReactionState()
+                    __PlasmaRegs.AimbotBridge.ReleaseTriggerbotMouseHold()
+                    __PlasmaRegs.AimbotBridge.ResetTriggerbotReactionState()
                     return false
                 end
 
                 -- Spawn-shield fire gate: target was pre-tracked, but block emission while
                 -- IsInvincible is true. The instant the flag flips, the next tick fires.
-                if targetInfo.player and IsRivalsSpawnShieldActive(targetInfo.player.Character) then
-                    AimbotBridge.ReleaseTriggerbotMouseHold()
-                    AimbotBridge.ResetTriggerbotReactionState()
+                if targetInfo.player and __PlasmaRegs.IsRivalsSpawnShieldActive(targetInfo.player.Character) then
+                    __PlasmaRegs.AimbotBridge.ReleaseTriggerbotMouseHold()
+                    __PlasmaRegs.AimbotBridge.ResetTriggerbotReactionState()
                     return false
                 end
 
                 local now = tick()
                 local targetIdentity = targetInfo.player or targetInfo.instance or targetInfo.part
                 local reactionTime = Options.P2S1S7 and Options.P2S1S7.Value or 0
-                if AimbotSilentConnections.TriggerbotTarget ~= targetIdentity then
-                    AimbotSilentConnections.TriggerbotTarget = targetIdentity
-                    AimbotSilentConnections.TriggerbotTargetAcquiredAt = now
+                if __PlasmaRegs.AimbotSilentConnections.TriggerbotTarget ~= targetIdentity then
+                    __PlasmaRegs.AimbotSilentConnections.TriggerbotTarget = targetIdentity
+                    __PlasmaRegs.AimbotSilentConnections.TriggerbotTargetAcquiredAt = now
                     if reactionTime > 0 then
-                        AimbotBridge.ReleaseTriggerbotMouseHold()
+                        __PlasmaRegs.AimbotBridge.ReleaseTriggerbotMouseHold()
                         return false
                     end
-                elseif (now - AimbotSilentConnections.TriggerbotTargetAcquiredAt) < reactionTime then
-                    AimbotBridge.ReleaseTriggerbotMouseHold()
+                elseif (now - __PlasmaRegs.AimbotSilentConnections.TriggerbotTargetAcquiredAt) < reactionTime then
+                    __PlasmaRegs.AimbotBridge.ReleaseTriggerbotMouseHold()
                     return false
                 end
 
                 local holdTriggerbot = IsTriggerbotHoldItem(item)
-                if holdTriggerbot and AimbotSilentConnections.TriggerbotHoldingMouse then
+                if holdTriggerbot and __PlasmaRegs.AimbotSilentConnections.TriggerbotHoldingMouse then
                     if shouldPrime then
                         RivalsRuntimeBridge.PrimeAimbotAim(targetInfo, item)
                     end
                     return true
                 end
 
-                if AimbotBridge.ReadAimbotReloadRemaining(item) > 0 or AimbotBridge.ReadAimbotShootRemaining(item) > 0 or AimbotBridge.ReadAimbotIsCharging(item) then
-                    AimbotBridge.ReleaseTriggerbotMouseHold()
+                if __PlasmaRegs.AimbotBridge.ReadAimbotReloadRemaining(item) > 0 or __PlasmaRegs.AimbotBridge.ReadAimbotShootRemaining(item) > 0 or __PlasmaRegs.AimbotBridge.ReadAimbotIsCharging(item) then
+                    __PlasmaRegs.AimbotBridge.ReleaseTriggerbotMouseHold()
                     return false
                 end
 
                 local triggerbotInterval = ResolveTriggerbotShotInterval(item)
-                local isMelee = MeleeFastFire.Enabled and IsMeleeFastFireItem(item)
-                local gateLastAt = isMelee and MeleeFastFire.LastShotAt or AimbotTriggerbotLastShotAt
+                local isMelee = __PlasmaRegs.MeleeFastFire.Enabled and IsMeleeFastFireItem(item)
+                local gateLastAt = isMelee and __PlasmaRegs.MeleeFastFire.LastShotAt or __PlasmaRegs.AimbotTriggerbotLastShotAt
                 if (now - gateLastAt) < triggerbotInterval then
                     return false
                 end
@@ -30727,23 +30728,23 @@ ErrorReporter.set_game(GameName)
                 end
 
                 if not holdTriggerbot then
-                    AimbotBridge.ReleaseTriggerbotMouseHold()
+                    __PlasmaRegs.AimbotBridge.ReleaseTriggerbotMouseHold()
                 end
 
                 return FireTriggerbotShot()
             end
 
             local CollectBestAimbotTarget = function(requireVisible, ignoreFovOverride)
-                EnsureAimbotTargetTracking()
+                __PlasmaRegs.EnsureAimbotTargetTracking()
 
                 local aimPart = Options.P2S1D2 and Options.P2S1D2.Value or 'Auto'
                 local fovRadius = Options.P2S1S2 and Options.P2S1S2.Value or 170
-                local maxDistance = DEFAULT_ESP_MAX_DISTANCE
+                local maxDistance = __PlasmaRegs.DEFAULT_ESP_MAX_DISTANCE
                 local ignoreFov = ignoreFovOverride
                 if ignoreFov == nil then
-                    ignoreFov = AimbotBridge.IsAimbotIgnoreFovEnabled()
+                    ignoreFov = __PlasmaRegs.AimbotBridge.IsAimbotIgnoreFovEnabled()
                 end
-                local mousePosition = AimbotBridge.GetAimbotPointerPosition()
+                local mousePosition = __PlasmaRegs.AimbotBridge.GetAimbotPointerPosition()
                 local camera = Workspace.CurrentCamera
                 if not camera then
                     return nil
@@ -30751,12 +30752,12 @@ ErrorReporter.set_game(GameName)
 
                 local bestTarget = nil
 
-                for _, fighter in ipairs(LocalFighterController and LocalFighterController.Objects or {}) do
+                for _, fighter in ipairs(__PlasmaRegs.LocalFighterController and __PlasmaRegs.LocalFighterController.Objects or {}) do
                     local player = fighter and fighter.Player
                     if player and player ~= LP and player.Parent == Players then
                         local entity = fighter.Entity
                         local subject = entity and entity.Model
-                        if not ShouldShow(player, false) then
+                        if not __PlasmaRegs.ShouldShow(player, false) then
                             RivalsRuntimeBridge.RecordTargetValidityRejection('team_or_self', subject, player, 'Players')
                         -- Kicia parity (their "Vulnerable" target rule): spawn-
                         -- shielded players are skipped at SELECTION, not just at emission.
@@ -30766,27 +30767,27 @@ ErrorReporter.set_game(GameName)
                         -- (true while shielded, key absent otherwise).
                         elseif FighterDataCache.ReadEntity(entity) then
                             RivalsRuntimeBridge.RecordTargetValidityRejection('invincible', subject, player, 'Players')
-                        elseif ShouldIgnoreRivalsRiotShieldTarget(player, subject or player.Character, AimbotBridge.ResolveAimbotEquippedItem()) then
+                        elseif __PlasmaRegs.ShouldIgnoreRivalsRiotShieldTarget(player, subject or player.Character, __PlasmaRegs.AimbotBridge.ResolveAimbotEquippedItem()) then
                             RivalsRuntimeBridge.RecordTargetValidityRejection('riot_shield', subject, player, 'Players')
                         else
-                            bestTarget = RivalsRuntimeBridge.ConsiderBestAimbotTarget(bestTarget, subject, 'Players', aimPart, mousePosition, maxDistance, fovRadius, ignoreFov, player, camera, AIMBOT_VISIBILITY_CACHE_PROFILE, requireVisible)
+                            bestTarget = RivalsRuntimeBridge.ConsiderBestAimbotTarget(bestTarget, subject, 'Players', aimPart, mousePosition, maxDistance, fovRadius, ignoreFov, player, camera, __PlasmaRegs.AIMBOT_VISIBILITY_CACHE_PROFILE, requireVisible)
                         end
                     end
                 end
 
-                for model in pairs(TrackedRangeTargets) do
+                for model in pairs(__PlasmaRegs.TrackedRangeTargets) do
                     if not model.Parent then
-                        TrackedRangeTargets[model] = nil
+                        __PlasmaRegs.TrackedRangeTargets[model] = nil
                     else
-                        bestTarget = RivalsRuntimeBridge.ConsiderBestAimbotTarget(bestTarget, model, 'Range Targets', aimPart, mousePosition, maxDistance, fovRadius, ignoreFov, nil, camera, AIMBOT_VISIBILITY_CACHE_PROFILE, requireVisible)
+                        bestTarget = RivalsRuntimeBridge.ConsiderBestAimbotTarget(bestTarget, model, 'Range Targets', aimPart, mousePosition, maxDistance, fovRadius, ignoreFov, nil, camera, __PlasmaRegs.AIMBOT_VISIBILITY_CACHE_PROFILE, requireVisible)
                     end
                 end
 
-                for model in pairs(TrackedPracticeDummies) do
+                for model in pairs(__PlasmaRegs.TrackedPracticeDummies) do
                     if not model.Parent then
-                        TrackedPracticeDummies[model] = nil
+                        __PlasmaRegs.TrackedPracticeDummies[model] = nil
                     else
-                        bestTarget = RivalsRuntimeBridge.ConsiderBestAimbotTarget(bestTarget, model, 'Practice Dummies', aimPart, mousePosition, maxDistance, fovRadius, ignoreFov, nil, camera, AIMBOT_VISIBILITY_CACHE_PROFILE, requireVisible)
+                        bestTarget = RivalsRuntimeBridge.ConsiderBestAimbotTarget(bestTarget, model, 'Practice Dummies', aimPart, mousePosition, maxDistance, fovRadius, ignoreFov, nil, camera, __PlasmaRegs.AIMBOT_VISIBILITY_CACHE_PROFILE, requireVisible)
                     end
                 end
 
@@ -31215,46 +31216,46 @@ ErrorReporter.set_game(GameName)
             RivalsRuntimeBridge.UpdateCameraAim = function(deltaTime)
                 if RivalsRuntimeBridge.MovementRecorder.IsCameraClaimed()
                     or RivalsRuntimeBridge.IsFlickbotCameraClaimed()
-                    or not AimbotBridge.IsCameraAimEnabled()
-                    or not IsAimbotGameReady()
-                    or not IsAimbotCameraReady()
+                    or not __PlasmaRegs.AimbotBridge.IsCameraAimEnabled()
+                    or not __PlasmaRegs.IsAimbotGameReady()
+                    or not __PlasmaRegs.IsAimbotCameraReady()
                     or not RivalsRuntimeBridge.IsReadyToFight() then
-                    AimbotBridge.ResetCameraAimRandomState()
+                    __PlasmaRegs.AimbotBridge.ResetCameraAimRandomState()
                     return
                 end
 
                 local camera = Workspace.CurrentCamera
-                local ignoreFov = AimbotBridge.IsAimbotIgnoreFovEnabled()
+                local ignoreFov = __PlasmaRegs.AimbotBridge.IsAimbotIgnoreFovEnabled()
                 local targetInfo = GetBestAimbotTarget(true, ignoreFov)
                 local configuredAimPart = Options.P2S1D2 and Options.P2S1D2.Value or 'Auto'
                 if configuredAimPart == 'Random' and targetInfo then
                     local targetIdentity = targetInfo.player or targetInfo.instance
-                    local stablePart = AimbotSilentConnections.CameraAimRandomPart
-                    if AimbotSilentConnections.CameraAimRandomTarget == targetIdentity
+                    local stablePart = __PlasmaRegs.AimbotSilentConnections.CameraAimRandomPart
+                    if __PlasmaRegs.AimbotSilentConnections.CameraAimRandomTarget == targetIdentity
                         and stablePart and stablePart.Parent then
                         local stableAimPart = IsHeadAimbotTargetPart(stablePart) and 'Head' or 'HumanoidRootPart'
                         local stableTargetInfo = RivalsRuntimeBridge.RefreshAimbotTargetInfo(
                             targetInfo,
                             stableAimPart,
-                            AimbotBridge.GetAimbotPointerPosition(),
-                            DEFAULT_ESP_MAX_DISTANCE,
-                            AIMBOT_VISIBILITY_CACHE_PROFILE
+                            __PlasmaRegs.AimbotBridge.GetAimbotPointerPosition(),
+                            __PlasmaRegs.DEFAULT_ESP_MAX_DISTANCE,
+                            __PlasmaRegs.AIMBOT_VISIBILITY_CACHE_PROFILE
                         )
                         if stableTargetInfo then
                             targetInfo = stableTargetInfo
                         end
                     end
-                    AimbotSilentConnections.CameraAimRandomTarget = targetIdentity
-                    AimbotSilentConnections.CameraAimRandomPart = targetInfo.part
+                    __PlasmaRegs.AimbotSilentConnections.CameraAimRandomTarget = targetIdentity
+                    __PlasmaRegs.AimbotSilentConnections.CameraAimRandomPart = targetInfo.part
                 else
-                    AimbotBridge.ResetCameraAimRandomState()
+                    __PlasmaRegs.AimbotBridge.ResetCameraAimRandomState()
                 end
                 local targetPart = targetInfo and targetInfo.part or nil
                 local worldPosition = targetInfo and targetInfo.worldPosition or nil
                 if not camera or not targetPart or not targetPart.Parent or not worldPosition then
                     return
                 end
-                if targetInfo.player and IsRivalsSpawnShieldActive(targetInfo.player.Character) then
+                if targetInfo.player and __PlasmaRegs.IsRivalsSpawnShieldActive(targetInfo.player.Character) then
                     return
                 end
 
@@ -31285,13 +31286,13 @@ ErrorReporter.set_game(GameName)
             end
 
             local GetBestTriggerbotTarget = function()
-                EnsureAimbotTargetTracking()
+                __PlasmaRegs.EnsureAimbotTargetTracking()
 
                 local aimPart = Options.P2S1D2 and Options.P2S1D2.Value or 'Auto'
                 local fovRadius = Options.P2S1S2 and Options.P2S1S2.Value or 170
-                local maxDistance = DEFAULT_ESP_MAX_DISTANCE
-                local ignoreFov = AimbotBridge.IsAimbotIgnoreFovEnabled()
-                local mousePosition = AimbotBridge.GetAimbotPointerPosition()
+                local maxDistance = __PlasmaRegs.DEFAULT_ESP_MAX_DISTANCE
+                local ignoreFov = __PlasmaRegs.AimbotBridge.IsAimbotIgnoreFovEnabled()
+                local mousePosition = __PlasmaRegs.AimbotBridge.GetAimbotPointerPosition()
                 local camera = Workspace.CurrentCamera
                 if not camera then
                     return nil
@@ -31299,38 +31300,38 @@ ErrorReporter.set_game(GameName)
 
                 local bestTarget = nil
 
-                for _, fighter in ipairs(LocalFighterController and LocalFighterController.Objects or {}) do
+                for _, fighter in ipairs(__PlasmaRegs.LocalFighterController and __PlasmaRegs.LocalFighterController.Objects or {}) do
                     local player = fighter and fighter.Player
                     if player and player ~= LP and player.Parent == Players then
                         local entity = fighter.Entity
                         local subject = entity and entity.Model
-                        if not ShouldShow(player, false) then
+                        if not __PlasmaRegs.ShouldShow(player, false) then
                             RivalsRuntimeBridge.RecordTargetValidityRejection('team_or_self', subject, player, 'Players')
                         -- Spawn-shield selection skip, same rule as the aimbot sweep. The
                         -- TryTriggerbotShot fire gate still backstops cached targets.
                         elseif FighterDataCache.ReadEntity(entity) then
                             RivalsRuntimeBridge.RecordTargetValidityRejection('invincible', subject, player, 'Players')
-                        elseif ShouldIgnoreRivalsRiotShieldTarget(player, subject or player.Character, AimbotBridge.ResolveAimbotEquippedItem()) then
+                        elseif __PlasmaRegs.ShouldIgnoreRivalsRiotShieldTarget(player, subject or player.Character, __PlasmaRegs.AimbotBridge.ResolveAimbotEquippedItem()) then
                             RivalsRuntimeBridge.RecordTargetValidityRejection('riot_shield', subject, player, 'Players')
                         else
-                            bestTarget = RivalsRuntimeBridge.ConsiderBestAimbotTarget(bestTarget, subject, 'Players', aimPart, mousePosition, maxDistance, fovRadius, ignoreFov, player, camera, TRIGGERBOT_VISIBILITY_CACHE_PROFILE)
+                            bestTarget = RivalsRuntimeBridge.ConsiderBestAimbotTarget(bestTarget, subject, 'Players', aimPart, mousePosition, maxDistance, fovRadius, ignoreFov, player, camera, __PlasmaRegs.TRIGGERBOT_VISIBILITY_CACHE_PROFILE)
                         end
                     end
                 end
 
-                for model in pairs(TrackedRangeTargets) do
+                for model in pairs(__PlasmaRegs.TrackedRangeTargets) do
                     if not model.Parent then
-                        TrackedRangeTargets[model] = nil
+                        __PlasmaRegs.TrackedRangeTargets[model] = nil
                     else
-                        bestTarget = RivalsRuntimeBridge.ConsiderBestAimbotTarget(bestTarget, model, 'Range Targets', aimPart, mousePosition, maxDistance, fovRadius, ignoreFov, nil, camera, TRIGGERBOT_VISIBILITY_CACHE_PROFILE)
+                        bestTarget = RivalsRuntimeBridge.ConsiderBestAimbotTarget(bestTarget, model, 'Range Targets', aimPart, mousePosition, maxDistance, fovRadius, ignoreFov, nil, camera, __PlasmaRegs.TRIGGERBOT_VISIBILITY_CACHE_PROFILE)
                     end
                 end
 
-                for model in pairs(TrackedPracticeDummies) do
+                for model in pairs(__PlasmaRegs.TrackedPracticeDummies) do
                     if not model.Parent then
-                        TrackedPracticeDummies[model] = nil
+                        __PlasmaRegs.TrackedPracticeDummies[model] = nil
                     else
-                        bestTarget = RivalsRuntimeBridge.ConsiderBestAimbotTarget(bestTarget, model, 'Practice Dummies', aimPart, mousePosition, maxDistance, fovRadius, ignoreFov, nil, camera, TRIGGERBOT_VISIBILITY_CACHE_PROFILE)
+                        bestTarget = RivalsRuntimeBridge.ConsiderBestAimbotTarget(bestTarget, model, 'Practice Dummies', aimPart, mousePosition, maxDistance, fovRadius, ignoreFov, nil, camera, __PlasmaRegs.TRIGGERBOT_VISIBILITY_CACHE_PROFILE)
                     end
                 end
 
@@ -31345,9 +31346,9 @@ ErrorReporter.set_game(GameName)
 
             local function ResolveTriggerbotTarget(aimbotEnabled, currentTargetInfo)
                 local aimPart = Options.P2S1D2 and Options.P2S1D2.Value or 'Auto'
-                local maxDistance = DEFAULT_ESP_MAX_DISTANCE
-                local mousePosition = AimbotBridge.GetAimbotPointerPosition()
-                local refreshedTarget = currentTargetInfo and RivalsRuntimeBridge.RefreshAimbotTargetInfo(currentTargetInfo, aimPart, mousePosition, maxDistance, TRIGGERBOT_VISIBILITY_CACHE_PROFILE)
+                local maxDistance = __PlasmaRegs.DEFAULT_ESP_MAX_DISTANCE
+                local mousePosition = __PlasmaRegs.AimbotBridge.GetAimbotPointerPosition()
+                local refreshedTarget = currentTargetInfo and RivalsRuntimeBridge.RefreshAimbotTargetInfo(currentTargetInfo, aimPart, mousePosition, maxDistance, __PlasmaRegs.TRIGGERBOT_VISIBILITY_CACHE_PROFILE)
                 if refreshedTarget then
                     return refreshedTarget
                 end
@@ -31364,13 +31365,13 @@ ErrorReporter.set_game(GameName)
             GetBestTriggerbotTarget = SharedGetBestTriggerbotTarget
 
             RivalsRuntimeBridge.BeginAimbotSilentShot = function(item)
-                if (AimbotSilentState.ShotPrimeDepth or 0) > 0 then
+                if (__PlasmaRegs.AimbotSilentState.ShotPrimeDepth or 0) > 0 then
                     return false, nil, nil
                 end
 
-                local enabled = AimbotBridge.IsAimbotSelected()
-                local keybindActive = AimbotBridge.IsAimbotEnabled()
-                local shootInputHeld = AimbotBridge.IsAimbotShootInputHeld()
+                local enabled = __PlasmaRegs.AimbotBridge.IsAimbotSelected()
+                local keybindActive = __PlasmaRegs.AimbotBridge.IsAimbotEnabled()
+                local shootInputHeld = __PlasmaRegs.AimbotBridge.IsAimbotShootInputHeld()
                 local aimAssistActive = keybindActive or shootInputHeld
                 local readyToFight = RivalsRuntimeBridge.IsReadyToFight()
                 RivalsRuntimeBridge.RecordCharacterLoadingCheckpoint('Silent Aim', readyToFight, enabled and aimAssistActive)
@@ -31385,7 +31386,7 @@ ErrorReporter.set_game(GameName)
 
                 -- Spawn-shield fire gate (matches TryTriggerbotShot and the aim-lock
                 -- glide): never redirect a live shot into a shielded player.
-                if targetInfo.player and IsRivalsSpawnShieldActive(targetInfo.player.Character) then
+                if targetInfo.player and __PlasmaRegs.IsRivalsSpawnShieldActive(targetInfo.player.Character) then
                     return false, nil, nil
                 end
 
@@ -31395,8 +31396,8 @@ ErrorReporter.set_game(GameName)
                     return false, nil, nil
                 end
 
-                AimbotSilentState.ShotPrimeDepth = (AimbotSilentState.ShotPrimeDepth or 0) + 1
-                if AimbotBridge.ResolveAimbotSilentDebugEnabled() then
+                __PlasmaRegs.AimbotSilentState.ShotPrimeDepth = (__PlasmaRegs.AimbotSilentState.ShotPrimeDepth or 0) + 1
+                if __PlasmaRegs.AimbotBridge.ResolveAimbotSilentDebugEnabled() then
                     RivalsRuntimeBridge.NotifyAimbotStatus('silent_prime', string.format('Silent Camera shot-hook: %s', targetInfo.displayName), true)
                 end
 
@@ -31408,7 +31409,7 @@ ErrorReporter.set_game(GameName)
                     return
                 end
 
-                AimbotSilentState.ShotPrimeDepth = math.max((AimbotSilentState.ShotPrimeDepth or 1) - 1, 0)
+                __PlasmaRegs.AimbotSilentState.ShotPrimeDepth = math.max((__PlasmaRegs.AimbotSilentState.ShotPrimeDepth or 1) - 1, 0)
                 if camera and originalCFrame and Workspace.CurrentCamera == camera and RivalsRuntimeBridge.IsReadyToFight() then
                     camera.CFrame = originalCFrame
                 end
@@ -31418,11 +31419,11 @@ ErrorReporter.set_game(GameName)
             RivalsModsState.FinishAimbotSilentShot = RivalsRuntimeBridge.FinishAimbotSilentShot
 
             local function EnsureAimbotSilentStartShootingHook(item)
-                if AimbotSilentConnections.HookedItem == item then
+                if __PlasmaRegs.AimbotSilentConnections.HookedItem == item then
                     return
                 end
 
-                if not AimbotBridge.IsAimbotSilentShotHookItem(item) then
+                if not __PlasmaRegs.AimbotBridge.IsAimbotSilentShotHookItem(item) then
                     return
                 end
 
@@ -31434,15 +31435,15 @@ ErrorReporter.set_game(GameName)
                     local results = table.pack(pcall(baseStartShooting, self, ...))
                     RivalsRuntimeBridge.FinishAimbotSilentShot(didPrime, camera, originalCFrame)
                     if not results[1] then
-                        ReportRivalsRuntimeIssue('silent_start_shooting', results[2])
+                        __PlasmaRegs.ReportRivalsRuntimeIssue('silent_start_shooting', results[2])
                         return nil
                     end
                     return table.unpack(results, 2, results.n)
                 end
 
-                AimbotSilentConnections.HookedItem = item
-                AimbotSilentConnections.OriginalStartShooting = originalStartShooting
-                AimbotSilentConnections.WrappedStartShooting = wrappedStartShooting
+                __PlasmaRegs.AimbotSilentConnections.HookedItem = item
+                __PlasmaRegs.AimbotSilentConnections.OriginalStartShooting = originalStartShooting
+                __PlasmaRegs.AimbotSilentConnections.WrappedStartShooting = wrappedStartShooting
                 item.StartShooting = wrappedStartShooting
             end
 
@@ -31451,51 +31452,51 @@ ErrorReporter.set_game(GameName)
                     RivalsRuntimeBridge.DestroyAimbotStatusNotification()
                 end
 
-                local enabled = AimbotBridge.IsAimbotSelected()
-                local triggerbotEnabled = AimbotBridge.IsTriggerbotEnabled()
-                local keybindActive = enabled and AimbotBridge.IsAimbotEnabled()
-                local shootInputHeld = enabled and AimbotBridge.IsAimbotShootInputHeld()
+                local enabled = __PlasmaRegs.AimbotBridge.IsAimbotSelected()
+                local triggerbotEnabled = __PlasmaRegs.AimbotBridge.IsTriggerbotEnabled()
+                local keybindActive = enabled and __PlasmaRegs.AimbotBridge.IsAimbotEnabled()
+                local shootInputHeld = enabled and __PlasmaRegs.AimbotBridge.IsAimbotShootInputHeld()
                 local aimAssistActive = enabled and (keybindActive or shootInputHeld)
                 RivalsRuntimeBridge.RecordCharacterLoadingCheckpoint('Silent Aim', RivalsRuntimeBridge.IsReadyToFight(), enabled == true)
-                local aimbotGameReady = enabled and IsAimbotGameReady()
-                local triggerbotGameReady = triggerbotEnabled and IsAimbotGameReady()
-                local cameraAimActive = AimbotBridge.IsCameraAimEnabled()
-                local cameraAimGameReady = cameraAimActive and IsAimbotGameReady()
+                local aimbotGameReady = enabled and __PlasmaRegs.IsAimbotGameReady()
+                local triggerbotGameReady = triggerbotEnabled and __PlasmaRegs.IsAimbotGameReady()
+                local cameraAimActive = __PlasmaRegs.AimbotBridge.IsCameraAimEnabled()
+                local cameraAimGameReady = cameraAimActive and __PlasmaRegs.IsAimbotGameReady()
                 local gameReady = aimbotGameReady or triggerbotGameReady
 
-                local silentAimUsesFov = enabled and aimAssistActive and not AimbotBridge.IsAimbotIgnoreFovEnabled()
-                local cameraAimUsesFov = cameraAimActive and not AimbotBridge.IsAimbotIgnoreFovEnabled()
-                AimbotBridge.UpdateAimbotFovCircle(
+                local silentAimUsesFov = enabled and aimAssistActive and not __PlasmaRegs.AimbotBridge.IsAimbotIgnoreFovEnabled()
+                local cameraAimUsesFov = cameraAimActive and not __PlasmaRegs.AimbotBridge.IsAimbotIgnoreFovEnabled()
+                __PlasmaRegs.AimbotBridge.UpdateAimbotFovCircle(
                     (enabled and aimAssistActive) or cameraAimActive,
                     aimbotGameReady or cameraAimGameReady,
                     silentAimUsesFov or cameraAimUsesFov
                 )
 
                 if not enabled and not triggerbotEnabled then
-                    AimbotBridge.ResetAimbotRuntimeState()
-                    AimbotBridge.ResetTriggerbotReactionState()
+                    __PlasmaRegs.AimbotBridge.ResetAimbotRuntimeState()
+                    __PlasmaRegs.AimbotBridge.ResetTriggerbotReactionState()
                     RivalsRuntimeBridge.DestroyAimbotStatusNotification()
                     return
                 end
 
                 if not gameReady then
                     RivalsRuntimeBridge.RecordTargetValidityUpstreamGate('game_not_ready')
-                    AimbotBridge.ResetAimbotRuntimeState()
-                    AimbotBridge.ResetTriggerbotReactionState()
+                    __PlasmaRegs.AimbotBridge.ResetAimbotRuntimeState()
+                    __PlasmaRegs.AimbotBridge.ResetTriggerbotReactionState()
                     RivalsRuntimeBridge.DestroyAimbotStatusNotification()
                     return
                 end
 
-                local item = AimbotBridge.ResolveAimbotEquippedItem()
+                local item = __PlasmaRegs.AimbotBridge.ResolveAimbotEquippedItem()
                 if item and enabled then
                     EnsureAimbotSilentStartShootingHook(item)
                 end
 
-                local cameraReady = IsAimbotCameraReady()
+                local cameraReady = __PlasmaRegs.IsAimbotCameraReady()
                 if not cameraReady then
                     RivalsRuntimeBridge.RecordTargetValidityUpstreamGate('camera_not_ready')
-                    AimbotBridge.ResetAimbotRuntimeState()
-                    AimbotBridge.ResetTriggerbotReactionState()
+                    __PlasmaRegs.AimbotBridge.ResetAimbotRuntimeState()
+                    __PlasmaRegs.AimbotBridge.ResetTriggerbotReactionState()
                     RivalsRuntimeBridge.NotifyAimbotStatus('camera_wait', 'Waiting for camera.')
                     return
                 end
@@ -31506,14 +31507,14 @@ ErrorReporter.set_game(GameName)
                     if enabled then
                         RivalsRuntimeBridge.RecordTargetValidityUpstreamGate('mouse_not_held')
                     end
-                    AimbotBridge.ResetAimbotRuntimeState()
+                    __PlasmaRegs.AimbotBridge.ResetAimbotRuntimeState()
                     if enabled then
                         RivalsRuntimeBridge.DestroyAimbotStatusNotification()
                     end
                 else
                     local evaluation = RivalsRuntimeBridge.EvaluateAimbotSilentRuntime(item, shootInputHeld)
-                    local statusForce = AimbotBridge.ResolveAimbotSilentDebugEnabled()
-                    local shouldContinuousAim = evaluation.shouldAim and AimbotBridge.ShouldUseAimbotSilentContinuousAim(item)
+                    local statusForce = __PlasmaRegs.AimbotBridge.ResolveAimbotSilentDebugEnabled()
+                    local shouldContinuousAim = evaluation.shouldAim and __PlasmaRegs.AimbotBridge.ShouldUseAimbotSilentContinuousAim(item)
                     if evaluation.blockedReason then
                         RivalsRuntimeBridge.RecordTargetValidityUpstreamGate('silent_blocked:' .. tostring(evaluation.blockedReason))
                         RivalsRuntimeBridge.NotifyAimbotStatus('silent_blocked', RivalsRuntimeBridge.BuildAimbotSilentStatus(nil, evaluation), statusForce)
@@ -31532,15 +31533,15 @@ ErrorReporter.set_game(GameName)
                 end
 
                 if not triggerbotEnabled then
-                    AimbotBridge.ReleaseTriggerbotMouseHold()
-                    AimbotBridge.ResetTriggerbotReactionState()
+                    __PlasmaRegs.AimbotBridge.ReleaseTriggerbotMouseHold()
+                    __PlasmaRegs.AimbotBridge.ResetTriggerbotReactionState()
                     return
                 end
 
                 local triggerTargetInfo = ResolveTriggerbotTarget(enabled, targetInfo)
                 if not triggerTargetInfo then
-                    AimbotBridge.ReleaseTriggerbotMouseHold()
-                    AimbotBridge.ResetTriggerbotReactionState()
+                    __PlasmaRegs.AimbotBridge.ReleaseTriggerbotMouseHold()
+                    __PlasmaRegs.AimbotBridge.ResetTriggerbotReactionState()
                     if not enabled then
                         RivalsRuntimeBridge.DestroyAimbotStatusNotification()
                     end
@@ -31561,12 +31562,12 @@ ErrorReporter.set_game(GameName)
             -- =============================================
 
             local function UpdateESP(deltaTime)
-                local settings = EspRenderSettings
+                local settings = __PlasmaRegs.EspRenderSettings
                 local espEnabled = settings.Enabled
                 if not espEnabled then
                     RivalsRuntimeBridge.ESPUpdateAccumulator = 0
                     RivalsRuntimeBridge.NextESPReconcileAt = 0
-                    DestroyAllESP()
+                    __PlasmaRegs.DestroyAllESP()
                     return
                 end
 
@@ -31580,12 +31581,12 @@ ErrorReporter.set_game(GameName)
                 local now = tick()
                 if now >= (RivalsRuntimeBridge.NextESPReconcileAt or 0) then
                     RivalsRuntimeBridge.NextESPReconcileAt = now + 0.25
-                    ReconcileESPPlayers()
+                    __PlasmaRegs.ReconcileESPPlayers()
                 end
 
                 local espColor = settings.VisibleColor
                 local hiddenColor = settings.HiddenColor
-                local maxDist = DEFAULT_ESP_MAX_DISTANCE
+                local maxDist = __PlasmaRegs.DEFAULT_ESP_MAX_DISTANCE
                 local fillAlpha = settings.FillAlpha
                 local outlineAlpha = settings.OutlineAlpha
                 local showHighlight = settings.ShowHighlight
@@ -31601,7 +31602,7 @@ ErrorReporter.set_game(GameName)
                 local showStatus = settings.ShowRank or settings.ShowWinStreak or settings.ShowDeflecting
                 local teammateColor = espColor
                 local lookDirColor = settings.LookDirColor
-                local rawCardLayout = PLAYER_CARD_THEME
+                local rawCardLayout = __PlasmaRegs.PLAYER_CARD_THEME
                 local myTeamId = showTeammates and LP:GetAttribute('TeamID') or nil
                 local myRobloxTeam = showTeammates and LP.Team or nil
 
@@ -31631,20 +31632,20 @@ ErrorReporter.set_game(GameName)
                 local rootPosition = HumanoidRootPart and HumanoidRootPart.Position or nil
                 local maxDistSquared = maxDist * maxDist
 
-                for player, entry in pairs(ESPObjects) do
+                for player, entry in pairs(__PlasmaRegs.ESPObjects) do
                     repeat
                     local character = player.Character
 
-                    if not character or not ShouldShow(player, showTeammates) then
-                        HideESP(entry)
+                    if not character or not __PlasmaRegs.ShouldShow(player, showTeammates) then
+                        __PlasmaRegs.HideESP(entry)
                         break
                     end
 
-                    local characterParts = ReadCharacterEspParts(character, entry.characterParts)
+                    local characterParts = __PlasmaRegs.ReadCharacterEspParts(character, entry.characterParts)
                     entry.characterParts = characterParts
                     local hrp = characterParts.HumanoidRootPart
                     if not hrp then
-                        HideESP(entry)
+                        __PlasmaRegs.HideESP(entry)
                         break
                     end
 
@@ -31655,7 +31656,7 @@ ErrorReporter.set_game(GameName)
                         local rootOffset = rootPos - rootPosition
                         local worldDistanceSquared = rootOffset:Dot(rootOffset)
                         if worldDistanceSquared > maxDistSquared then
-                            HideESP(entry)
+                            __PlasmaRegs.HideESP(entry)
                             break
                         end
                         dist = math.sqrt(worldDistanceSquared)
@@ -31676,38 +31677,38 @@ ErrorReporter.set_game(GameName)
                     -- Off-screen: only show a directional arrow near the screen edge
                     if not onScreen or screenPos.Z <= 0 then
                         entry.highlight.Enabled = false
-                        SetDrawingVisible(entry.nameText, false)
-                        HideRoundedRect(entry.healthBarBg)
-                        HideRoundedRect(entry.healthBarFill)
-                        SetDrawingVisible(entry.healthText, false)
-                        SetDrawingVisible(entry.healthSuffixText, false)
-                        SetDrawingVisible(entry.metaText, false)
-                        SetDrawingVisible(entry.ammoText, false)
-                        SetDrawingVisible(entry.distanceText, false)
-                        SetDrawingVisible(entry.lookLine, false)
+                        __PlasmaRegs.SetDrawingVisible(entry.nameText, false)
+                        __PlasmaRegs.HideRoundedRect(entry.healthBarBg)
+                        __PlasmaRegs.HideRoundedRect(entry.healthBarFill)
+                        __PlasmaRegs.SetDrawingVisible(entry.healthText, false)
+                        __PlasmaRegs.SetDrawingVisible(entry.healthSuffixText, false)
+                        __PlasmaRegs.SetDrawingVisible(entry.metaText, false)
+                        __PlasmaRegs.SetDrawingVisible(entry.ammoText, false)
+                        __PlasmaRegs.SetDrawingVisible(entry.distanceText, false)
+                        __PlasmaRegs.SetDrawingVisible(entry.lookLine, false)
                         if entry.statusText then
-                            SetDrawingVisible(entry.statusText, false)
+                            __PlasmaRegs.SetDrawingVisible(entry.statusText, false)
                         end
                         RivalsRuntimeBridge.ESPClassic.HideBox(entry)
 
-                        HideArrowIndicator(entry.arrow)
+                        __PlasmaRegs.HideArrowIndicator(entry.arrow)
                         if showArrows then
                             local dir = cam.CFrame:VectorToObjectSpace(rootPos - cam.CFrame.Position)
                             local angle = math.atan2(dir.X, -dir.Z)
-                            local edgeDist = math.min(vpX, vpY) * PLAYER_CARD_THEME.ArrowEdgeScale
+                            local edgeDist = math.min(vpX, vpY) * __PlasmaRegs.PLAYER_CARD_THEME.ArrowEdgeScale
                             local arrowCenter = Vector2.new(
                                 centerX + math.sin(angle) * edgeDist,
                                 centerY - math.cos(angle) * edgeDist
                             )
                             local arrowDirection = Vector2.new(math.sin(angle), -math.cos(angle))
                             local arrowColor = isTeammate and teammateColor or hiddenColor
-                            DrawArrowIndicator(entry.arrow, arrowCenter, arrowDirection, arrowColor, uiScale)
+                            __PlasmaRegs.DrawArrowIndicator(entry.arrow, arrowCenter, arrowDirection, arrowColor, uiScale)
                         end
                         break
                     end
 
                     -- Visibility check (raycast)
-                    local _, _, visible = RivalsRuntimeBridge.ResolveVisibleAimbotTargetPart(character, 'Auto', 'Players', ESP_VISIBILITY_CACHE_PROFILE)
+                    local _, _, visible = RivalsRuntimeBridge.ResolveVisibleAimbotTargetPart(character, 'Auto', 'Players', __PlasmaRegs.ESP_VISIBILITY_CACHE_PROFILE)
                     local currentColor
                     if isTeammate then
                         currentColor = teammateColor
@@ -31718,7 +31719,7 @@ ErrorReporter.set_game(GameName)
                     -- Roblox Highlight (AlwaysOnTop, color swapped by visibility)
                     entry.highlight.Enabled = showHighlight
                     if showHighlight then
-                        local outlineColor = BlendColor(currentColor, PLAYER_CARD_THEME.FrameColor, 0.24)
+                        local outlineColor = __PlasmaRegs.BlendColor(currentColor, __PlasmaRegs.PLAYER_CARD_THEME.FrameColor, 0.24)
                         entry.highlight.Adornee = character
                         entry.highlight.OutlineColor = outlineColor
                         entry.highlight.FillColor = currentColor
@@ -31730,25 +31731,25 @@ ErrorReporter.set_game(GameName)
                     local boxHeight = (5.5 / depth) * vpY * 0.5
                     local boxY = screenPos.Y - boxHeight / 2
 
-                    HideArrowIndicator(entry.arrow)
+                    __PlasmaRegs.HideArrowIndicator(entry.arrow)
 
                     local displayName = player.Name
-                    local weaponInfo = (showWeapon or showAmmoText) and GetCachedWeaponInfo(player) or nil
+                    local weaponInfo = (showWeapon or showAmmoText) and __PlasmaRegs.GetCachedWeaponInfo(player) or nil
                     local hasHealthBar = showHealth and hum ~= nil
                     local useVerticalHealth = hasHealthBar and settings.UseVerticalHealth
                     local useHorizontalHealth = hasHealthBar and not useVerticalHealth
                     local screenBounds = nil
                     if hasHealthBar or showName or showWeapon or showDistance or showBox or showAmmoText or showStatus then
-                        screenBounds = GetHitboxScreenBounds(characterParts, character, cam)
+                        screenBounds = __PlasmaRegs.GetHitboxScreenBounds(characterParts, character, cam)
                     end
-                    local weaponValue = BuildPlayerWeaponText(
+                    local weaponValue = __PlasmaRegs.BuildPlayerWeaponText(
                         weaponInfo and weaponInfo.label or nil,
                         showWeapon
                     )
-                    local distanceValue = BuildPlayerDistanceText(dist, showDistance)
+                    local distanceValue = __PlasmaRegs.BuildPlayerDistanceText(dist, showDistance)
                     local healthValue = useVerticalHealth
-                        and BuildVerticalHealthText(hum)
-                        or BuildHealthText(hum, useHorizontalHealth)
+                        and __PlasmaRegs.BuildVerticalHealthText(hum)
+                        or __PlasmaRegs.BuildHealthText(hum, useHorizontalHealth)
                     local mainTextSize = math.max(math.round(16 * uiScale), 8)
                     local hasName = showName and displayName ~= ''
                     local hasMeta = weaponValue ~= ''
@@ -31763,17 +31764,17 @@ ErrorReporter.set_game(GameName)
                         and maxAmmo < math.huge
                     local ammoValue = hasAmmoText and string.format(
                         '%s/%s',
-                        FormatAmmoValue(ammo),
-                        FormatAmmoValue(maxAmmo)
+                        __PlasmaRegs.FormatAmmoValue(ammo),
+                        __PlasmaRegs.FormatAmmoValue(maxAmmo)
                     ) or ''
 
-                    SetDrawingTextState(entry.nameText, hasName, displayName, mainTextSize, true, PLAYER_CARD_THEME.BarTextColor, textFont)
-                    SetDrawingTextState(entry.metaText, hasMeta, weaponValue, mainTextSize, true, PLAYER_CARD_THEME.BarTextColor, textFont)
-                    SetDrawingTextState(entry.ammoText, hasAmmoText, ammoValue, mainTextSize, true, PLAYER_CARD_THEME.BarTextColor, textFont)
-                    SetDrawingTextState(entry.distanceText, hasDistance, distanceValue, mainTextSize, true, PLAYER_CARD_THEME.BarTextColor, textFont)
+                    __PlasmaRegs.SetDrawingTextState(entry.nameText, hasName, displayName, mainTextSize, true, __PlasmaRegs.PLAYER_CARD_THEME.BarTextColor, textFont)
+                    __PlasmaRegs.SetDrawingTextState(entry.metaText, hasMeta, weaponValue, mainTextSize, true, __PlasmaRegs.PLAYER_CARD_THEME.BarTextColor, textFont)
+                    __PlasmaRegs.SetDrawingTextState(entry.ammoText, hasAmmoText, ammoValue, mainTextSize, true, __PlasmaRegs.PLAYER_CARD_THEME.BarTextColor, textFont)
+                    __PlasmaRegs.SetDrawingTextState(entry.distanceText, hasDistance, distanceValue, mainTextSize, true, __PlasmaRegs.PLAYER_CARD_THEME.BarTextColor, textFont)
                     local hasHealthSuffix = useHorizontalHealth and hasHealthText
-                    SetDrawingTextState(entry.healthText, hasHealthBar and hasHealthText, healthValue, mainTextSize, not useHorizontalHealth, PLAYER_CARD_THEME.BarTextColor, textFont)
-                    SetDrawingTextState(entry.healthSuffixText, hasHealthBar and hasHealthSuffix, 'HP', mainTextSize, false, PLAYER_CARD_THEME.BarTextColor, textFont)
+                    __PlasmaRegs.SetDrawingTextState(entry.healthText, hasHealthBar and hasHealthText, healthValue, mainTextSize, not useHorizontalHealth, __PlasmaRegs.PLAYER_CARD_THEME.BarTextColor, textFont)
+                    __PlasmaRegs.SetDrawingTextState(entry.healthSuffixText, hasHealthBar and hasHealthSuffix, 'HP', mainTextSize, false, __PlasmaRegs.PLAYER_CARD_THEME.BarTextColor, textFont)
 
                     local nameBounds = hasName and entry.nameText.TextBounds or Vector2.new(0, 0)
                     local metaBounds = hasMeta and entry.metaText.TextBounds or Vector2.new(0, 0)
@@ -31820,7 +31821,7 @@ ErrorReporter.set_game(GameName)
                         end
 
                         local healthRatio = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
-                        local healthColor = GetHealthBarColor(healthRatio)
+                        local healthColor = __PlasmaRegs.GetHealthBarColor(healthRatio)
                         local barWidth = horizontalBarWidth
                         local barX = renderBounds.CenterX - (barWidth * 0.5)
                         local barY = cursorY + cardLayout.HorizontalBarOffsetY
@@ -31833,18 +31834,18 @@ ErrorReporter.set_game(GameName)
                             healthRatio > 0 and 1 or 0
                         )
 
-                        SetRoundedRect(
+                        __PlasmaRegs.SetRoundedRect(
                             entry.healthBarBg,
                             barX,
                             barY,
                             barWidth,
                             horizontalBarHeight,
                             cardLayout.BarRadius,
-                            PLAYER_CARD_THEME.BarBackgroundColor,
-                            PLAYER_CARD_THEME.BarBackgroundTransparency
+                            __PlasmaRegs.PLAYER_CARD_THEME.BarBackgroundColor,
+                            __PlasmaRegs.PLAYER_CARD_THEME.BarBackgroundTransparency
                         )
                         if fillWidth > 0 then
-                            SetRoundedRect(
+                            __PlasmaRegs.SetRoundedRect(
                                 entry.healthBarFill,
                                 fillX,
                                 fillY,
@@ -31855,7 +31856,7 @@ ErrorReporter.set_game(GameName)
                                 1
                             )
                         else
-                            HideRoundedRect(entry.healthBarFill)
+                            __PlasmaRegs.HideRoundedRect(entry.healthBarFill)
                         end
 
                         if hasHealthText then
@@ -31874,34 +31875,34 @@ ErrorReporter.set_game(GameName)
                                 math.round(renderBounds.MinY - nameHeight - paneGap)
                             )
                         end
-                        SetDrawingVisible(entry.healthSuffixText, false)
+                        __PlasmaRegs.SetDrawingVisible(entry.healthSuffixText, false)
                         if useVerticalHealth then
                             local healthRatio = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
                             entry.displayHealthRatio = RivalsRuntimeBridge.ESPClassic.SmoothRatio(entry.displayHealthRatio, healthRatio, deltaTime)
-                            local railWidth = math.max(PLAYER_CARD_THEME.Classic.BarWidth * uiScale, 3)
-                            local railGap = PLAYER_CARD_THEME.Classic.BarGap * uiScale
+                            local railWidth = math.max(__PlasmaRegs.PLAYER_CARD_THEME.Classic.BarWidth * uiScale, 3)
+                            local railGap = __PlasmaRegs.PLAYER_CARD_THEME.Classic.BarGap * uiScale
                             local railX = renderBounds.MinX - railWidth - railGap
                             local railY = renderBounds.MinY
                             local railHeight = math.max(renderBounds.Height, 1)
-                            local barInset = math.max(PLAYER_CARD_THEME.Classic.BarInset * uiScale, 0.75)
+                            local barInset = math.max(__PlasmaRegs.PLAYER_CARD_THEME.Classic.BarInset * uiScale, 0.75)
                             local fillHeight = math.max(
                                 entry.displayHealthRatio * math.max(railHeight - (barInset * 2), 0),
                                 entry.displayHealthRatio > 0 and 1 or 0
                             )
                             local fillY = railY + railHeight - barInset - fillHeight
 
-                            SetRoundedRect(
+                            __PlasmaRegs.SetRoundedRect(
                                 entry.healthBarBg,
                                 railX,
                                 railY,
                                 railWidth,
                                 railHeight,
                                 0,
-                                PLAYER_CARD_THEME.BarBackgroundColor,
-                                PLAYER_CARD_THEME.BarBackgroundTransparency
+                                __PlasmaRegs.PLAYER_CARD_THEME.BarBackgroundColor,
+                                __PlasmaRegs.PLAYER_CARD_THEME.BarBackgroundTransparency
                             )
                             if fillHeight > 0 then
-                                SetRoundedRect(
+                                __PlasmaRegs.SetRoundedRect(
                                     entry.healthBarFill,
                                     railX + barInset,
                                     fillY,
@@ -31912,7 +31913,7 @@ ErrorReporter.set_game(GameName)
                                     1
                                 )
                             else
-                                HideRoundedRect(entry.healthBarFill)
+                                __PlasmaRegs.HideRoundedRect(entry.healthBarFill)
                             end
 
                             if hasHealthText then
@@ -31925,12 +31926,12 @@ ErrorReporter.set_game(GameName)
                                 entry.healthText.Center = true
                                 entry.healthText.Position = Vector2.new(math.round(labelX), math.round(labelY))
                             else
-                                SetDrawingVisible(entry.healthText, false)
+                                __PlasmaRegs.SetDrawingVisible(entry.healthText, false)
                             end
                         else
-                            HideRoundedRect(entry.healthBarBg)
-                            HideRoundedRect(entry.healthBarFill)
-                            SetDrawingVisible(entry.healthText, false)
+                            __PlasmaRegs.HideRoundedRect(entry.healthBarBg)
+                            __PlasmaRegs.HideRoundedRect(entry.healthBarFill)
+                            __PlasmaRegs.SetDrawingVisible(entry.healthText, false)
                         end
                     end
 
@@ -31952,17 +31953,17 @@ ErrorReporter.set_game(GameName)
                     if statusValue ~= '' then
                         local statusText = RivalsRuntimeBridge.ESPClassic.EnsureStatusText(entry)
                         local statusSize = math.max(math.round(12 * uiScale), 8)
-                        SetDrawingTextState(statusText, true, statusValue, statusSize, false, PLAYER_CARD_THEME.BarTextColor, textFont)
+                        __PlasmaRegs.SetDrawingTextState(statusText, true, statusValue, statusSize, false, __PlasmaRegs.PLAYER_CARD_THEME.BarTextColor, textFont)
                         statusText.Position = Vector2.new(
                             math.round(renderBounds.MaxX + statusGap),
                             math.round(renderBounds.MinY)
                         )
                     elseif entry.statusText then
-                        SetDrawingVisible(entry.statusText, false)
+                        __PlasmaRegs.SetDrawingVisible(entry.statusText, false)
                     end
 
                     -- Look direction line (from head, extends in aim direction)
-                    SetDrawingVisible(entry.lookLine, showLookDir)
+                    __PlasmaRegs.SetDrawingVisible(entry.lookLine, showLookDir)
                     if showLookDir then
                         local head = characterParts.HitboxHead
                         if head then
@@ -31976,10 +31977,10 @@ ErrorReporter.set_game(GameName)
                                 entry.lookLine.Color = lookDirColor
                                 entry.lookLine.Thickness = math.max(uiScale, 1)
                             else
-                                SetDrawingVisible(entry.lookLine, false)
+                                __PlasmaRegs.SetDrawingVisible(entry.lookLine, false)
                             end
                         else
-                            SetDrawingVisible(entry.lookLine, false)
+                            __PlasmaRegs.SetDrawingVisible(entry.lookLine, false)
                         end
                     end
                     until true
@@ -32045,7 +32046,7 @@ ErrorReporter.set_game(GameName)
             end
 
             RivalsRuntimeBridge.IsLocalReadyToFight = function()
-                if not IsAimbotGameReady() then
+                if not __PlasmaRegs.IsAimbotGameReady() then
                     return false
                 end
 
@@ -32060,7 +32061,7 @@ ErrorReporter.set_game(GameName)
                     return true
                 end
 
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 if not fighter then
                     return false
                 end
@@ -32144,7 +32145,7 @@ ErrorReporter.set_game(GameName)
                     return
                 end
 
-                local controller = ResolveFighterController()
+                local controller = __PlasmaRegs.ResolveFighterController()
                 if not controller then
                     return
                 end
@@ -32237,13 +32238,13 @@ ErrorReporter.set_game(GameName)
             end
 
             RivalsRuntimeBridge.IsReadyToFight = function()
-                if not IsAimbotCameraReady() then
+                if not __PlasmaRegs.IsAimbotCameraReady() then
                     return false
                 end
-                if not IsAimbotGameReady() then
+                if not __PlasmaRegs.IsAimbotGameReady() then
                     return false
                 end
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 local entity = fighter and fighter.Entity
                 if type(entity) == 'table' and rawget(entity, '_is_in_world') ~= true then
                     return false
@@ -32460,7 +32461,7 @@ ErrorReporter.set_game(GameName)
             end
 
             function RivalsRagebot.ResolveWeaponRanges()
-                local equipped = AimbotBridge.ResolveAimbotEquippedItem()
+                local equipped = __PlasmaRegs.AimbotBridge.ResolveAimbotEquippedItem()
                 local name = equipped and equipped.Name or nil
                 if RivalsRagebotState.CachedRanges and name == RivalsRagebotState.LastWeaponName then
                     return RivalsRagebotState.CachedRanges
@@ -32471,7 +32472,7 @@ ErrorReporter.set_game(GameName)
                 if name and RivalsRagebot.WeaponRanges[name] then
                     ranges = RivalsRagebot.WeaponRanges[name]
                 elseif equippedIsMelee then
-                    ranges = { In = MeleeFastFire.RagebotStuds, Out = MeleeFastFire.RagebotStuds }
+                    ranges = { In = __PlasmaRegs.MeleeFastFire.RagebotStuds, Out = __PlasmaRegs.MeleeFastFire.RagebotStuds }
                 else
                     ranges = { In = RivalsRagebot.RadiusIn, Out = RivalsRagebot.RadiusOut }
                 end
@@ -32808,7 +32809,7 @@ ErrorReporter.set_game(GameName)
                 RivalsRagebotState.LastHostileTrackerSampleAt = now
 
                 local hostileTeleports = RivalsRagebotState.HostileTeleports
-                local fighters = LocalFighterController and LocalFighterController.Objects or {}
+                local fighters = __PlasmaRegs.LocalFighterController and __PlasmaRegs.LocalFighterController.Objects or {}
                 for _, fighter in ipairs(fighters) do
                     local player = fighter and fighter.Player
                     if player and player ~= LP and player.Parent == Players and RivalsRagebot.IsCombatTarget(player) then
@@ -33001,7 +33002,7 @@ ErrorReporter.set_game(GameName)
                 end
 
                 RivalsRagebotState.LastRespawnRequestAt = now
-                task.spawn(GuardRivalsCallback('AutoRespawn_Burst', function()
+                task.spawn(__PlasmaRegs.GuardRivalsCallback('AutoRespawn_Burst', function()
                     for requestIndex = 1, RivalsRagebot.RespawnBurstCount do
                         safe_fire_server(respawnNow)
                         if requestIndex < RivalsRagebot.RespawnBurstCount then
@@ -33043,13 +33044,13 @@ ErrorReporter.set_game(GameName)
             end
 
             function RivalsRagebot.IsCombatTarget(player)
-                return IsPlayerInLocalEnvironment(player)
+                return __PlasmaRegs.IsPlayerInLocalEnvironment(player)
             end
 
             local SHIELD_CLAMP_RAD = math.rad(45)
 
             function RivalsRagebot.ResolveTarget(rawPhase)
-                EnsureAimbotTargetTracking()
+                __PlasmaRegs.EnsureAimbotTargetTracking()
 
                 local camera = Workspace.CurrentCamera
                 if not camera then
@@ -33063,9 +33064,9 @@ ErrorReporter.set_game(GameName)
                 local bestTarget = nil
                 local bestHoverCFrame = nil
 
-                for _, fighter in ipairs(LocalFighterController and LocalFighterController.Objects or {}) do
+                for _, fighter in ipairs(__PlasmaRegs.LocalFighterController and __PlasmaRegs.LocalFighterController.Objects or {}) do
                     local player = fighter and fighter.Player
-                    if player and player ~= LP and player.Parent == Players and ShouldShow(player, false) and RivalsRagebot.IsCombatTarget(player) then
+                    if player and player ~= LP and player.Parent == Players and __PlasmaRegs.ShouldShow(player, false) and RivalsRagebot.IsCombatTarget(player) then
                         local entity = fighter.Entity
                         local subject = entity and entity.Model
                         -- Spawn-shield pre-track: ragebot hovers around shielded targets so native
@@ -33076,7 +33077,7 @@ ErrorReporter.set_game(GameName)
                                 local targetRootPart = subject:FindFirstChild('HumanoidRootPart')
                                 if targetRootPart and targetRootPart.Parent then
                                     local effectivePhase = rawPhase or 0
-                                    local shieldState = EvaluateRivalsRiotShieldChecker(player, subject or player.Character, observerPosition)
+                                    local shieldState = __PlasmaRegs.EvaluateRivalsRiotShieldChecker(player, subject or player.Character, observerPosition)
                                     if shieldState and shieldState.IsShieldEquipped == true then
                                         effectivePhase = math.clamp(effectivePhase, -SHIELD_CLAMP_RAD, SHIELD_CLAMP_RAD)
                                     elseif shieldState and shieldState.HasShieldInLoadout == true then
@@ -33120,8 +33121,8 @@ ErrorReporter.set_game(GameName)
                         if RivalsRuntimeBridge.ResetKiciaRagebot then
                             RivalsRuntimeBridge.ResetKiciaRagebot()
                         end
-                        local item = AimbotBridge.ResolveAimbotEquippedItem()
-                        local shotReady = AimbotBridge.IsShotImmediatelyReady(item)
+                        local item = __PlasmaRegs.AimbotBridge.ResolveAimbotEquippedItem()
+                        local shotReady = __PlasmaRegs.AimbotBridge.IsShotImmediatelyReady(item)
 
                         if shotReady then
                             RivalsRagebotState.PhaseClockSec = RivalsRagebotState.PhaseClockSec + (deltaTime or 0)
@@ -33714,7 +33715,7 @@ ErrorReporter.set_game(GameName)
                 for slotIndex, chosenSlot in ipairs(chosenWeaponSlots) do
                     local button = chosenSlot and chosenSlot:FindFirstChild('Button')
                     if button and button:IsA('GuiButton') then
-                        Connections:register(string.format('AutoLoadout_%s_ChosenSlot_%d', pageName, slotIndex), button.Activated:Connect(GuardRivalsCallback(string.format('AutoLoadout_%s_ChosenSlot_%d', pageName, slotIndex), function()
+                        Connections:register(string.format('AutoLoadout_%s_ChosenSlot_%d', pageName, slotIndex), button.Activated:Connect(__PlasmaRegs.GuardRivalsCallback(string.format('AutoLoadout_%s_ChosenSlot_%d', pageName, slotIndex), function()
                             task.defer(function()
                                 RivalsAutoLoadout.CapturePageWeaponValues(pageController)
                             end)
@@ -33744,7 +33745,7 @@ ErrorReporter.set_game(GameName)
                 local playerScripts = LP:FindFirstChild('PlayerScripts')
                 local controllers = playerScripts and playerScripts:FindFirstChild('Controllers')
                 local duelControllerModule = controllers and controllers:FindFirstChild('DuelController')
-                if duelControllerModule and IsReplicatedStateReady() then
+                if duelControllerModule and __PlasmaRegs.IsReplicatedStateReady() then
                     local ok, duelController = pcall(require, duelControllerModule)
                     local duel = ok and type(duelController) == 'table' and duelController.CurrentObject or nil
                     if duel then
@@ -33874,7 +33875,7 @@ ErrorReporter.set_game(GameName)
                 pageController._chosen_weapons = chosenWeapons
                 local ok, finishError = pcall(pageController.Finish, pageController)
                 if not ok then
-                    ReportRivalsRuntimeIssue('auto_loadout_finish', finishError)
+                    __PlasmaRegs.ReportRivalsRuntimeIssue('auto_loadout_finish', finishError)
                 end
                 return ok
             end
@@ -33902,7 +33903,7 @@ ErrorReporter.set_game(GameName)
                     return
                 end
 
-                task.delay(RivalsAutoLoadout.OpenRetryDelay, GuardRivalsCallback(string.format('AutoLoadout_%s_Retry_%d', pageName, attempt), function()
+                task.delay(RivalsAutoLoadout.OpenRetryDelay, __PlasmaRegs.GuardRivalsCallback(string.format('AutoLoadout_%s_Retry_%d', pageName, attempt), function()
                     RivalsAutoLoadout.ScheduleSubmit(pageName, pageController, openNonce, attempt + 1)
                 end))
             end
@@ -33916,7 +33917,7 @@ ErrorReporter.set_game(GameName)
                 RivalsAutoLoadoutState.OpenNonce = openNonce
                 RivalsAutoLoadoutState.HasRunThisOpen = false
 
-                task.defer(GuardRivalsCallback(string.format('AutoLoadout_%s_Open', pageName), function()
+                task.defer(__PlasmaRegs.GuardRivalsCallback(string.format('AutoLoadout_%s_Open', pageName), function()
                     RivalsAutoLoadout.ScheduleSubmit(pageName, pageController, openNonce, 1)
                 end))
             end
@@ -33978,7 +33979,7 @@ ErrorReporter.set_game(GameName)
                 end
 
                 boundPageFrames[pageName] = true
-                Connections:register(string.format('AutoLoadout_%s_Visible', pageName), pageFrame:GetPropertyChangedSignal('Visible'):Connect(GuardRivalsCallback(string.format('AutoLoadout_%s_Visible', pageName), function()
+                Connections:register(string.format('AutoLoadout_%s_Visible', pageName), pageFrame:GetPropertyChangedSignal('Visible'):Connect(__PlasmaRegs.GuardRivalsCallback(string.format('AutoLoadout_%s_Visible', pageName), function()
                     RivalsAutoLoadout.HandlePageFrameVisibility(pageName)
                 end)))
 
@@ -33988,13 +33989,13 @@ ErrorReporter.set_game(GameName)
             end
 
             function RivalsAutoLoadout.BindPageControllers()
-                task.spawn(GuardRivalsCallback('AutoLoadout_BindControllers', function()
+                task.spawn(__PlasmaRegs.GuardRivalsCallback('AutoLoadout_BindControllers', function()
                     local playerGui = LP:WaitForChild('PlayerGui')
                     local mainGui = playerGui:WaitForChild('MainGui')
                     local mainFrame = mainGui:WaitForChild('MainFrame')
                     local pagesFrame = mainFrame:WaitForChild('Pages')
 
-                    Connections:register('AutoLoadout_PagesChildAdded', pagesFrame.ChildAdded:Connect(GuardRivalsCallback('AutoLoadout_PagesChildAdded', function(child)
+                    Connections:register('AutoLoadout_PagesChildAdded', pagesFrame.ChildAdded:Connect(__PlasmaRegs.GuardRivalsCallback('AutoLoadout_PagesChildAdded', function(child)
                         if not child or not child:IsA('GuiObject') then
                             return
                         end
@@ -34187,7 +34188,7 @@ ErrorReporter.set_game(GameName)
                 if RivalsAutoBan.State.Controller then
                     return RivalsAutoBan.State.Controller
                 end
-                if not IsReplicatedStateReady() then
+                if not __PlasmaRegs.IsReplicatedStateReady() then
                     return nil
                 end
                 local playerScripts = LP:FindFirstChild('PlayerScripts')
@@ -34412,7 +34413,7 @@ ErrorReporter.set_game(GameName)
                 for _, key in ipairs({'VoteOptionsType', 'VoteOptions', 'VoteBansRemaining', 'MaxWeaponBansPerTeam', 'MaxMapBansPerTeam'}) do
                     local ok, signal = pcall(duel.GetDataChangedSignal, duel, key)
                     if ok and signal and type(signal.Connect) == 'function' then
-                        Connections:register('AutoBan_' .. key, signal:Connect(GuardRivalsCallback('AutoBan_' .. key, RivalsAutoBan.TryVote)))
+                        Connections:register('AutoBan_' .. key, signal:Connect(__PlasmaRegs.GuardRivalsCallback('AutoBan_' .. key, RivalsAutoBan.TryVote)))
                     end
                 end
                 RivalsAutoBan.TryVote()
@@ -34431,12 +34432,12 @@ ErrorReporter.set_game(GameName)
                     return
                 end
                 if controller.LocalPlayerJoinedDuel and type(controller.LocalPlayerJoinedDuel.Connect) == 'function' then
-                    Connections:register('AutoBan_JoinedDuel', controller.LocalPlayerJoinedDuel:Connect(GuardRivalsCallback('AutoBan_JoinedDuel', function(duel)
+                    Connections:register('AutoBan_JoinedDuel', controller.LocalPlayerJoinedDuel:Connect(__PlasmaRegs.GuardRivalsCallback('AutoBan_JoinedDuel', function(duel)
                         RivalsAutoBan.BindDuel(duel or controller.CurrentObject)
                     end)))
                 end
                 if controller.LocalPlayerLeftDuel and type(controller.LocalPlayerLeftDuel.Connect) == 'function' then
-                    Connections:register('AutoBan_LeftDuel', controller.LocalPlayerLeftDuel:Connect(GuardRivalsCallback('AutoBan_LeftDuel', function()
+                    Connections:register('AutoBan_LeftDuel', controller.LocalPlayerLeftDuel:Connect(__PlasmaRegs.GuardRivalsCallback('AutoBan_LeftDuel', function()
                         RivalsAutoBan.BindDuel(nil)
                     end)))
                 end
@@ -34494,7 +34495,7 @@ ErrorReporter.set_game(GameName)
                 if not tripmine or RivalsTripmineAutomation.Entries[tripmine] then
                     return
                 end
-                task.spawn(GuardRivalsCallback('TripmineAutomation_Track', function()
+                task.spawn(__PlasmaRegs.GuardRivalsCallback('TripmineAutomation_Track', function()
                     local hitbox = tripmine:WaitForChild('Hitbox', 3)
                     if not hitbox or not hitbox:IsA('BasePart') or not tripmine.Parent then
                         return
@@ -34509,7 +34510,7 @@ ErrorReporter.set_game(GameName)
                     RivalsTripmineAutomation.Entries[tripmine] = entry
                     RivalsTripmineAutomation.Entries[hitbox] = entry
                     RivalsTripmineAutomation.DestroyingConnections[tripmine] = hitbox.Destroying:Connect(
-                        GuardRivalsCallback('TripmineAutomation_Destroying', function()
+                        __PlasmaRegs.GuardRivalsCallback('TripmineAutomation_Destroying', function()
                             RivalsTripmineAutomation.Untrack(tripmine)
                         end)
                     )
@@ -34519,10 +34520,10 @@ ErrorReporter.set_game(GameName)
             function RivalsTripmineAutomation.Bind()
                 local collectionService = game:GetService('CollectionService')
                 Connections:register('TripmineAutomation_Added', collectionService:GetInstanceAddedSignal('SubspaceTripmine'):Connect(
-                    GuardRivalsCallback('TripmineAutomation_Added', RivalsTripmineAutomation.Track)
+                    __PlasmaRegs.GuardRivalsCallback('TripmineAutomation_Added', RivalsTripmineAutomation.Track)
                 ))
                 Connections:register('TripmineAutomation_Removed', collectionService:GetInstanceRemovedSignal('SubspaceTripmine'):Connect(
-                    GuardRivalsCallback('TripmineAutomation_Removed', RivalsTripmineAutomation.Untrack)
+                    __PlasmaRegs.GuardRivalsCallback('TripmineAutomation_Removed', RivalsTripmineAutomation.Untrack)
                 ))
                 for _, tripmine in ipairs(collectionService:GetTagged('SubspaceTripmine')) do
                     RivalsTripmineAutomation.Track(tripmine)
@@ -34543,10 +34544,10 @@ ErrorReporter.set_game(GameName)
                     return
                 end
 
-                local fighter = ResolveLocalFighter()
-                local localEnvironmentId = ReadFighterValue(fighter, 'EnvironmentID')
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
+                local localEnvironmentId = __PlasmaRegs.ReadFighterValue(fighter, 'EnvironmentID')
                     or activeChar:GetAttribute('EnvironmentID')
-                local localTeamId = ReadFighterValue(fighter, 'TeamID')
+                local localTeamId = __PlasmaRegs.ReadFighterValue(fighter, 'TeamID')
                     or LP:GetAttribute('TeamID')
 
                 for tripmine, entry in pairs(RivalsTripmineAutomation.Entries) do
@@ -34841,7 +34842,7 @@ ErrorReporter.set_game(GameName)
                 if RivalsAutoQueue.State.MatchmakingController then
                     return RivalsAutoQueue.State.MatchmakingController
                 end
-                if not IsReplicatedStateReady() then
+                if not __PlasmaRegs.IsReplicatedStateReady() then
                     return nil
                 end
                 local playerScripts = LP:FindFirstChild('PlayerScripts')
@@ -34870,7 +34871,7 @@ ErrorReporter.set_game(GameName)
                 if RivalsAutoQueue.State.ArcadeController then
                     return RivalsAutoQueue.State.ArcadeController
                 end
-                if not IsReplicatedStateReady() then
+                if not __PlasmaRegs.IsReplicatedStateReady() then
                     return nil
                 end
                 local playerScripts = LP:FindFirstChild('PlayerScripts')
@@ -35046,7 +35047,7 @@ ErrorReporter.set_game(GameName)
 
             function RivalsAutoQueue.FireJoin()
                 if not RivalsAutoQueue.IsInLobby() then return false, 'not_in_lobby' end
-                if not IsReplicatedStateReady() then return false, 'replicated_state_not_ready' end
+                if not __PlasmaRegs.IsReplicatedStateReady() then return false, 'replicated_state_not_ready' end
                 -- Defense in depth: skip if we already believe we're queued or matched.
                 -- HandleStatusUpdate clears this back to 'idle' on cancel/expire/timeout.
                 local believed = RivalsAutoQueue.State.Believed
@@ -35111,7 +35112,7 @@ ErrorReporter.set_game(GameName)
                 if RivalsAutoQueue.State.Believed == 'idle' then
                     return true
                 end
-                if not IsReplicatedStateReady() then
+                if not __PlasmaRegs.IsReplicatedStateReady() then
                     RivalsAutoQueue.State.Believed = 'idle'
                     return true
                 end
@@ -35312,7 +35313,7 @@ ErrorReporter.set_game(GameName)
                     return
                 end
 
-                Connections:register('AutoQueue_PlayAgain_Visible', button:GetPropertyChangedSignal('Visible'):Connect(GuardRivalsCallback('AutoQueue_PlayAgain_Visible', function()
+                Connections:register('AutoQueue_PlayAgain_Visible', button:GetPropertyChangedSignal('Visible'):Connect(__PlasmaRegs.GuardRivalsCallback('AutoQueue_PlayAgain_Visible', function()
                     if button.Visible == true then
                         RivalsAutoQueue.QueuePlayAgainCheck(button)
                     end
@@ -35320,7 +35321,7 @@ ErrorReporter.set_game(GameName)
 
                 local title = button:FindFirstChild('Title')
                 if title and title:IsA('TextLabel') then
-                    Connections:register('AutoQueue_PlayAgain_Title', title:GetPropertyChangedSignal('Text'):Connect(GuardRivalsCallback('AutoQueue_PlayAgain_Title', function()
+                    Connections:register('AutoQueue_PlayAgain_Title', title:GetPropertyChangedSignal('Text'):Connect(__PlasmaRegs.GuardRivalsCallback('AutoQueue_PlayAgain_Title', function()
                         RivalsAutoQueue.QueuePlayAgainCheck(button)
                     end)))
                 end
@@ -35333,7 +35334,7 @@ ErrorReporter.set_game(GameName)
                         ancestorIndex = ancestorIndex + 1
                         local connectionName = 'AutoQueue_PlayAgain_AncestorVisible_' .. tostring(ancestorIndex)
                         local watchedAncestor = ancestor
-                        Connections:register(connectionName, watchedAncestor:GetPropertyChangedSignal('Visible'):Connect(GuardRivalsCallback(connectionName, function()
+                        Connections:register(connectionName, watchedAncestor:GetPropertyChangedSignal('Visible'):Connect(__PlasmaRegs.GuardRivalsCallback(connectionName, function()
                             if watchedAncestor.Visible == true then
                                 RivalsAutoQueue.QueuePlayAgainCheck(button)
                             end
@@ -35363,7 +35364,7 @@ ErrorReporter.set_game(GameName)
                     return nil
                 end
 
-                Connections:register(connectionName, parent.ChildAdded:Connect(GuardRivalsCallback(connectionName, function(child)
+                Connections:register(connectionName, parent.ChildAdded:Connect(__PlasmaRegs.GuardRivalsCallback(connectionName, function(child)
                     if child.Name == childName then
                         RivalsAutoQueue.QueuePlayAgainRegistration()
                     end
@@ -35388,7 +35389,7 @@ ErrorReporter.set_game(GameName)
                 local button = RivalsAutoQueue.ResolveSkipButton()
                 if not Connections or not button or not button:IsA('GuiButton') then return end
 
-                Connections:register('AutoQueue_Skip_Visible', button:GetPropertyChangedSignal('Visible'):Connect(GuardRivalsCallback('AutoQueue_Skip_Visible', function()
+                Connections:register('AutoQueue_Skip_Visible', button:GetPropertyChangedSignal('Visible'):Connect(__PlasmaRegs.GuardRivalsCallback('AutoQueue_Skip_Visible', function()
                     if button.Visible == true then
                         RivalsAutoQueue.QueueSkipPress(button)
                     end
@@ -35396,7 +35397,7 @@ ErrorReporter.set_game(GameName)
 
                 local title = button:FindFirstChild('Title')
                 if title and title:IsA('TextLabel') then
-                    Connections:register('AutoQueue_Skip_Title', title:GetPropertyChangedSignal('Text'):Connect(GuardRivalsCallback('AutoQueue_Skip_Title', function()
+                    Connections:register('AutoQueue_Skip_Title', title:GetPropertyChangedSignal('Text'):Connect(__PlasmaRegs.GuardRivalsCallback('AutoQueue_Skip_Title', function()
                         RivalsAutoQueue.QueueSkipPress(button)
                     end)))
                 end
@@ -35409,7 +35410,7 @@ ErrorReporter.set_game(GameName)
                         ancestorIndex = ancestorIndex + 1
                         local connectionName = 'AutoQueue_Skip_AncestorVisible_' .. tostring(ancestorIndex)
                         local watchedAncestor = ancestor
-                        Connections:register(connectionName, watchedAncestor:GetPropertyChangedSignal('Visible'):Connect(GuardRivalsCallback(connectionName, function()
+                        Connections:register(connectionName, watchedAncestor:GetPropertyChangedSignal('Visible'):Connect(__PlasmaRegs.GuardRivalsCallback(connectionName, function()
                             if watchedAncestor.Visible == true then
                                 RivalsAutoQueue.QueueSkipPress(button)
                             end
@@ -35596,7 +35597,7 @@ ErrorReporter.set_game(GameName)
                 nextData.Name = name
                 nextData.Type = nextData.Type or cosmeticType
                 nextData.Seed = nextData.Seed or math.random(1, 1000000)
-                local enumLibrary = ResolveEnumLibrary()
+                local enumLibrary = __PlasmaRegs.ResolveEnumLibrary()
                 if enumLibrary and type(enumLibrary.ToEnum) == 'function' then
                     local ok, enumValue = pcall(enumLibrary.ToEnum, enumLibrary, name)
                     if ok and enumValue ~= nil then
@@ -36965,7 +36966,7 @@ ErrorReporter.set_game(GameName)
                     return nil
                 end
 
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 local item = fighter and fighter.EquippedItem or nil
                 local weaponName = item and item.Name or nil
                 if type(weaponName) ~= 'string' or weaponName == '' then
@@ -38023,7 +38024,7 @@ ErrorReporter.set_game(GameName)
             end
 
             function RivalsCosmetics.EncodeGameKey(key)
-                local enumLibrary = ResolveEnumLibrary()
+                local enumLibrary = __PlasmaRegs.ResolveEnumLibrary()
                 local toEnum = type(enumLibrary) == 'table' and rawget(enumLibrary, '_to_enum') or nil
                 local encoded = type(toEnum) == 'table' and rawget(toEnum, key) or nil
                 return encoded ~= nil and encoded or key
@@ -38228,18 +38229,18 @@ ErrorReporter.set_game(GameName)
                 end
 
                 RivalsCosmeticsState.RuntimeApplyRetryPending = true
-                task.spawn(GuardRivalsCallback('Cosmetics_WaitForReplicatedState', function()
+                task.spawn(__PlasmaRegs.GuardRivalsCallback('Cosmetics_WaitForReplicatedState', function()
                     while RivalsCosmeticsState.RuntimeApplyRetryPending
                         and RivalsCosmeticsState.CosmeticsUiLoaded == true
                         and (RivalsCosmetics.IsEnabled() or RivalsEmotes.IsEnabled())
-                        and not ReplicatedStateReady do
+                        and not __PlasmaRegs.ReplicatedStateReady do
                         task.wait(0.25)
                     end
 
                     RivalsCosmeticsState.RuntimeApplyRetryPending = false
                     if RivalsCosmeticsState.CosmeticsUiLoaded == true
                         and (RivalsCosmetics.IsEnabled() or RivalsEmotes.IsEnabled())
-                        and ReplicatedStateReady then
+                        and __PlasmaRegs.ReplicatedStateReady then
                         RivalsCosmetics.ApplyAll()
                         RivalsEmotes.ApplyAll()
                     end
@@ -38255,7 +38256,7 @@ ErrorReporter.set_game(GameName)
                     RivalsCosmeticsState.RuntimeApplyRetryPending = false
                     return false
                 end
-                if not ReplicatedStateReady then
+                if not __PlasmaRegs.ReplicatedStateReady then
                     RivalsCosmetics.QueueRuntimeApplyWhenReady()
                     return false
                 end
@@ -38563,7 +38564,7 @@ ErrorReporter.set_game(GameName)
             end
 
             function RivalsEmotes.ResolveLocalEntity()
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 return fighter and fighter.Entity or nil
             end
 
@@ -38655,7 +38656,7 @@ ErrorReporter.set_game(GameName)
                 if not RivalsEmotes.IsEnabled() then
                     return false
                 end
-                if not ReplicatedStateReady then
+                if not __PlasmaRegs.ReplicatedStateReady then
                     RivalsCosmetics.QueueRuntimeApplyWhenReady()
                     return false
                 end
@@ -39306,7 +39307,7 @@ ErrorReporter.set_game(GameName)
                 end
                 RivalsCosmeticsState.CosmeticPresetSaveToken = RivalsCosmeticsState.CosmeticPresetSaveToken + 1
                 local token = RivalsCosmeticsState.CosmeticPresetSaveToken
-                task.defer(GuardRivalsCallback('Cosmetics_PresetAutoSave', function()
+                task.defer(__PlasmaRegs.GuardRivalsCallback('Cosmetics_PresetAutoSave', function()
                     if token ~= RivalsCosmeticsState.CosmeticPresetSaveToken
                         or RivalsCosmeticsState.ApplyingCosmeticPreset then
                         return
@@ -39579,7 +39580,7 @@ ErrorReporter.set_game(GameName)
                     return attributeOwner, nil
                 end
 
-                local fighterController = ResolveFighterController()
+                local fighterController = __PlasmaRegs.ResolveFighterController()
                 local objects = fighterController and fighterController.Objects or nil
                 if type(objects) ~= 'table' then
                     return attributeOwner, nil
@@ -39591,11 +39592,11 @@ ErrorReporter.set_game(GameName)
                         if type(items) == 'table' then
                             for _, item in pairs(items) do
                                 local data = item and item.Data or nil
-                                local itemObjectId = data and data.ObjectID or ReadItemValue(item, 'ObjectID')
+                                local itemObjectId = data and data.ObjectID or __PlasmaRegs.ReadItemValue(item, 'ObjectID')
                                 if itemObjectId == objectId then
                                     local itemName = (data and data.Name)
                                         or item.Name
-                                        or ReadItemValue(item, 'Name')
+                                        or __PlasmaRegs.ReadItemValue(item, 'Name')
                                     return fighter.Player, itemName
                                 end
                             end
@@ -39763,7 +39764,7 @@ ErrorReporter.set_game(GameName)
                 RivalsCosmetics.RestoreSpawnedWorldCosmetic(instance)
                 RivalsCosmeticsState.SpawnedWorldCosmeticApplyTokens[instance] = (RivalsCosmeticsState.SpawnedWorldCosmeticApplyTokens[instance] or 0) + 1
                 local token = RivalsCosmeticsState.SpawnedWorldCosmeticApplyTokens[instance]
-                task.spawn(GuardRivalsCallback('Cosmetics_ApplyFireHitbox', function()
+                task.spawn(__PlasmaRegs.GuardRivalsCallback('Cosmetics_ApplyFireHitbox', function()
                     local itemName = RivalsCosmetics.WaitForLocalWorldItem(instance, true, token)
                     if type(itemName) ~= 'string' or not RivalsCosmetics.IsEnabled() then
                         return
@@ -39788,7 +39789,7 @@ ErrorReporter.set_game(GameName)
                     if wrapName then
                         local expectedVisualName = hasSkin and skinName or (entry.OriginalViewModelName or 'Default')
                         local inverted = RivalsCosmetics.ResolveWrapInvertedValue(itemName)
-                        entry.ChildAdded = Workspace.ChildAdded:Connect(GuardRivalsCallback('Cosmetics_FireHitboxVisualAdded', function(child)
+                        entry.ChildAdded = Workspace.ChildAdded:Connect(__PlasmaRegs.GuardRivalsCallback('Cosmetics_FireHitboxVisualAdded', function(child)
                             if RivalsCosmeticsState.SpawnedWorldCosmeticEntries[instance] ~= entry
                                 or RivalsCosmeticsState.SpawnedWorldCosmeticApplyTokens[instance] ~= token
                                 or not child:IsA('Model')
@@ -39834,7 +39835,7 @@ ErrorReporter.set_game(GameName)
                 if not RivalsCosmetics.HasSpawnedCosmeticAsset('SmokeClouds', skinName) then
                     return
                 end
-                task.spawn(GuardRivalsCallback('Cosmetics_ApplySmokeCloud', function()
+                task.spawn(__PlasmaRegs.GuardRivalsCallback('Cosmetics_ApplySmokeCloud', function()
                     if not RivalsCosmetics.WaitForLocalWorldItem(instance, false, token)
                         or not RivalsCosmetics.IsEnabled() then
                         return
@@ -39864,7 +39865,7 @@ ErrorReporter.set_game(GameName)
                     return
                 end
 
-                task.spawn(GuardRivalsCallback('Cosmetics_ApplyJumpPad', function()
+                task.spawn(__PlasmaRegs.GuardRivalsCallback('Cosmetics_ApplyJumpPad', function()
                     if not RivalsCosmetics.WaitForLocalWorldItem(instance, false, token)
                         or not RivalsCosmetics.IsEnabled() then
                         return
@@ -39912,7 +39913,7 @@ ErrorReporter.set_game(GameName)
                         return
                     end
 
-                    entry.ChildAdded = instance.ChildAdded:Connect(GuardRivalsCallback('Cosmetics_JumpPadChildAdded', function(child)
+                    entry.ChildAdded = instance.ChildAdded:Connect(__PlasmaRegs.GuardRivalsCallback('Cosmetics_JumpPadChildAdded', function(child)
                         if not entry.CaptureCustomChildren or entry.OriginalChildren[child] then
                             return
                         end
@@ -39945,8 +39946,8 @@ ErrorReporter.set_game(GameName)
                 for _, definition in ipairs(definitions) do
                     local tagName = definition.Tag
                     local apply = definition.Apply
-                    Connections:register('Cosmetics_' .. tagName .. 'Added', collectionService:GetInstanceAddedSignal(tagName):Connect(GuardRivalsCallback('Cosmetics_' .. tagName .. 'Added', apply)))
-                    Connections:register('Cosmetics_' .. tagName .. 'Removed', collectionService:GetInstanceRemovedSignal(tagName):Connect(GuardRivalsCallback('Cosmetics_' .. tagName .. 'Removed', function(instance)
+                    Connections:register('Cosmetics_' .. tagName .. 'Added', collectionService:GetInstanceAddedSignal(tagName):Connect(__PlasmaRegs.GuardRivalsCallback('Cosmetics_' .. tagName .. 'Added', apply)))
+                    Connections:register('Cosmetics_' .. tagName .. 'Removed', collectionService:GetInstanceRemovedSignal(tagName):Connect(__PlasmaRegs.GuardRivalsCallback('Cosmetics_' .. tagName .. 'Removed', function(instance)
                         if RivalsCosmeticsState.SpawnedWorldCosmeticRetagging[instance] then
                             return
                         end
@@ -40076,7 +40077,7 @@ ErrorReporter.set_game(GameName)
                         for _, descendant in ipairs(tripmine:GetDescendants()) do
                             RivalsCosmetics.HideWorldTripmineDescendant(entry, descendant)
                         end
-                        entry.DescendantAdded = tripmine.DescendantAdded:Connect(GuardRivalsCallback('Cosmetics_TripmineDescendantAdded', function(descendant)
+                        entry.DescendantAdded = tripmine.DescendantAdded:Connect(__PlasmaRegs.GuardRivalsCallback('Cosmetics_TripmineDescendantAdded', function(descendant)
                             RivalsCosmetics.HideWorldTripmineDescendant(entry, descendant)
                         end))
                     end
@@ -40101,7 +40102,7 @@ ErrorReporter.set_game(GameName)
                     return
                 end
                 local inverted = RivalsCosmetics.ResolveWrapInvertedValue('Subspace Tripmine')
-                task.spawn(GuardRivalsCallback('Cosmetics_ApplyWorldTripmine', function()
+                task.spawn(__PlasmaRegs.GuardRivalsCallback('Cosmetics_ApplyWorldTripmine', function()
                     local hitbox = tripmine:WaitForChild('Hitbox', 5)
                     if not hitbox
                         or RivalsCosmeticsState.WorldTripmineApplyTokens[tripmine] ~= token then
@@ -40116,8 +40117,8 @@ ErrorReporter.set_game(GameName)
                     return
                 end
                 local collectionService = game:GetService('CollectionService')
-                Connections:register('Cosmetics_SubspaceTripmineAdded', collectionService:GetInstanceAddedSignal('SubspaceTripmine'):Connect(GuardRivalsCallback('Cosmetics_SubspaceTripmineAdded', RivalsCosmetics.ApplyWorldTripmine)))
-                Connections:register('Cosmetics_SubspaceTripmineRemoved', collectionService:GetInstanceRemovedSignal('SubspaceTripmine'):Connect(GuardRivalsCallback('Cosmetics_SubspaceTripmineRemoved', function(tripmine)
+                Connections:register('Cosmetics_SubspaceTripmineAdded', collectionService:GetInstanceAddedSignal('SubspaceTripmine'):Connect(__PlasmaRegs.GuardRivalsCallback('Cosmetics_SubspaceTripmineAdded', RivalsCosmetics.ApplyWorldTripmine)))
+                Connections:register('Cosmetics_SubspaceTripmineRemoved', collectionService:GetInstanceRemovedSignal('SubspaceTripmine'):Connect(__PlasmaRegs.GuardRivalsCallback('Cosmetics_SubspaceTripmineRemoved', function(tripmine)
                     RivalsCosmeticsState.WorldTripmineApplyTokens[tripmine] = (RivalsCosmeticsState.WorldTripmineApplyTokens[tripmine] or 0) + 1
                     RivalsCosmetics.RestoreWorldTripmine(tripmine)
                 end)))
@@ -40158,10 +40159,10 @@ ErrorReporter.set_game(GameName)
                 end
 
                 RivalsCosmeticsState.OriginalInjectedItemCosmetics[item] = {
-                    Skin = item.Skin ~= nil and item.Skin or ReadItemValue(item, 'Skin'),
-                    Wrap = item.Wrap ~= nil and item.Wrap or ReadItemValue(item, 'Wrap'),
-                    Charm = item.Charm ~= nil and item.Charm or ReadItemValue(item, 'Charm'),
-                    Finisher = item.Finisher ~= nil and item.Finisher or ReadItemValue(item, 'Finisher'),
+                    Skin = item.Skin ~= nil and item.Skin or __PlasmaRegs.ReadItemValue(item, 'Skin'),
+                    Wrap = item.Wrap ~= nil and item.Wrap or __PlasmaRegs.ReadItemValue(item, 'Wrap'),
+                    Charm = item.Charm ~= nil and item.Charm or __PlasmaRegs.ReadItemValue(item, 'Charm'),
+                    Finisher = item.Finisher ~= nil and item.Finisher or __PlasmaRegs.ReadItemValue(item, 'Finisher'),
                 }
             end
 
@@ -40278,7 +40279,7 @@ ErrorReporter.set_game(GameName)
             end
 
             function RivalsCosmetics.ResolveClientItemForWeapon(weaponName)
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 if type(fighter) ~= 'table' then
                     return nil, nil
                 end
@@ -40426,7 +40427,7 @@ ErrorReporter.set_game(GameName)
             end
 
             function RivalsCosmetics.ApplyActiveWeaponCosmetics()
-                local fighter = ResolveLocalFighter()
+                local fighter = __PlasmaRegs.ResolveLocalFighter()
                 local item = fighter and fighter.EquippedItem or nil
                 local weaponName = item and item.Name or nil
                 if type(weaponName) ~= 'string' or weaponName == '' then
@@ -40596,11 +40597,11 @@ ErrorReporter.set_game(GameName)
                 end
 
                 RivalsCosmeticsState.BoundFirstPersonModels = true
-                task.spawn(GuardRivalsCallback('Cosmetics_BindFirstPersonModels', function()
+                task.spawn(__PlasmaRegs.GuardRivalsCallback('Cosmetics_BindFirstPersonModels', function()
                     local viewModels = Workspace:WaitForChild('ViewModels')
                     local firstPerson = viewModels:WaitForChild('FirstPerson')
 
-                    Connections:register('Cosmetics_FirstPersonChildAdded', firstPerson.ChildAdded:Connect(GuardRivalsCallback('Cosmetics_FirstPersonChildAdded', function(child)
+                    Connections:register('Cosmetics_FirstPersonChildAdded', firstPerson.ChildAdded:Connect(__PlasmaRegs.GuardRivalsCallback('Cosmetics_FirstPersonChildAdded', function(child)
                         if not child or not child:IsA('Model') then
                             return
                         end
@@ -40752,7 +40753,7 @@ ErrorReporter.set_game(GameName)
 
                 RivalsCosmeticsState.PendingApplyToken = RivalsCosmeticsState.PendingApplyToken + 1
                 local pendingApplyToken = RivalsCosmeticsState.PendingApplyToken
-                task.defer(GuardRivalsCallback('Cosmetics_ApplyPendingSelection_ApplyAll', function()
+                task.defer(__PlasmaRegs.GuardRivalsCallback('Cosmetics_ApplyPendingSelection_ApplyAll', function()
                     if RivalsCosmeticsState.PendingApplyToken ~= pendingApplyToken then
                         return nil
                     end
@@ -40881,7 +40882,7 @@ ErrorReporter.set_game(GameName)
                     label.Font = 2
                     label.Visible = false
                     label.Size = 12
-                    label.Transparency = PLAYER_CARD_THEME.ThrowableTextTransparency
+                    label.Transparency = __PlasmaRegs.PLAYER_CARD_THEME.ThrowableTextTransparency
                     ThrowableESP[part] = {
                         label = label,
                         lastRoundedDistance = nil,
@@ -40925,7 +40926,7 @@ ErrorReporter.set_game(GameName)
                 end
 
                 function WorldESPState.UpdateThrowable()
-                    local enabled = EspRenderSettings.ShowThrowable
+                    local enabled = __PlasmaRegs.EspRenderSettings.ShowThrowable
                     if not enabled then
                         for _, entry in pairs(ThrowableESP) do
                             if entry.labelVisible then
@@ -40941,8 +40942,8 @@ ErrorReporter.set_game(GameName)
                         return
                     end
 
-                    local maxDist = DEFAULT_ESP_MAX_DISTANCE
-                    local textSize = math.max(DEFAULT_ESP_TEXT_SIZE - 2, 10)
+                    local maxDist = __PlasmaRegs.DEFAULT_ESP_MAX_DISTANCE
+                    local textSize = math.max(__PlasmaRegs.DEFAULT_ESP_TEXT_SIZE - 2, 10)
                     local rootPosition = HumanoidRootPart and HumanoidRootPart.Position or nil
                     local maxDistSquared = maxDist * maxDist
 
@@ -41065,13 +41066,13 @@ ErrorReporter.set_game(GameName)
                     box.Adornee = part
                     box.Visible = false
                     box.ZIndex = 10
-                    box.Parent = HazardAdornmentContainer
+                    box.Parent = __PlasmaRegs.HazardAdornmentContainer
 
                     local outline = Instance.new('SelectionBox')
                     outline.Adornee = part
                     outline.Visible = false
                     outline.LineThickness = 0.04
-                    outline.Parent = HazardAdornmentContainer
+                    outline.Parent = __PlasmaRegs.HazardAdornmentContainer
 
                     HazardESP[part] = {
                         box = box,
@@ -41108,7 +41109,7 @@ ErrorReporter.set_game(GameName)
                 end
 
                 function WorldESPState.UpdateHazard()
-                    local enabled = EspRenderSettings.ShowThrowable
+                    local enabled = __PlasmaRegs.EspRenderSettings.ShowThrowable
                     if not enabled then
                         for _, entry in pairs(HazardESP) do
                             HideHazardESP(entry)
@@ -41116,7 +41117,7 @@ ErrorReporter.set_game(GameName)
                         return
                     end
 
-                    local maxDist = DEFAULT_ESP_MAX_DISTANCE
+                    local maxDist = __PlasmaRegs.DEFAULT_ESP_MAX_DISTANCE
                     local rootPosition = HumanoidRootPart and HumanoidRootPart.Position or nil
                     local maxDistSquared = maxDist * maxDist
                     for part, entry in pairs(HazardESP) do
@@ -41143,7 +41144,7 @@ ErrorReporter.set_game(GameName)
                         entry.box.Visible = true
 
                         entry.outline.Adornee = part
-                        entry.outline.Color3 = BlendColor(info.Color, Color3.fromRGB(255, 255, 255), 0.18)
+                        entry.outline.Color3 = __PlasmaRegs.BlendColor(info.Color, Color3.fromRGB(255, 255, 255), 0.18)
                         entry.outline.SurfaceTransparency = 1
                         entry.outline.Visible = true
                         until true
@@ -41203,7 +41204,7 @@ ErrorReporter.set_game(GameName)
                 function WorldESPState.IsSoundSourceAllowed(sourcePlayer)
                     local sourceMode = Options.P1S3D1 and Options.P1S3D1.Value or 'Enemies'
                     if sourcePlayer and sourcePlayer ~= LP
-                        and not IsPlayerInLocalEnvironment(sourcePlayer) then
+                        and not __PlasmaRegs.IsPlayerInLocalEnvironment(sourcePlayer) then
                         return false
                     end
                     if sourceMode == 'All' then
@@ -41211,9 +41212,9 @@ ErrorReporter.set_game(GameName)
                     elseif sourceMode == 'Self' then
                         return sourcePlayer == LP
                     elseif sourceMode == 'Team' then
-                        return sourcePlayer ~= nil and sourcePlayer ~= LP and not ShouldShow(sourcePlayer, false)
+                        return sourcePlayer ~= nil and sourcePlayer ~= LP and not __PlasmaRegs.ShouldShow(sourcePlayer, false)
                     end
-                    return sourcePlayer ~= nil and sourcePlayer ~= LP and ShouldShow(sourcePlayer, false)
+                    return sourcePlayer ~= nil and sourcePlayer ~= LP and __PlasmaRegs.ShouldShow(sourcePlayer, false)
                 end
 
                 function WorldESPState.IsFootstepSound(sound, emitterPart)
@@ -41334,7 +41335,7 @@ ErrorReporter.set_game(GameName)
                         Connections = {},
                     }
                     soundVisualizer.Tracked[instance] = tracked
-                    tracked.Connections.Played = instance.Played:Connect(GuardRivalsCallback('SoundVisualizer_Played', function()
+                    tracked.Connections.Played = instance.Played:Connect(__PlasmaRegs.GuardRivalsCallback('SoundVisualizer_Played', function()
                         local now = tick()
                         if (now - tracked.LastPlayedAt) < 0.03 then
                             return
@@ -41386,9 +41387,9 @@ ErrorReporter.set_game(GameName)
                         end
 
                         soundVisualizer.Enabled = true
-                        Connections:register('SoundVisualizer_Added', Workspace.DescendantAdded:Connect(GuardRivalsCallback('SoundVisualizer_Added', WorldESPState.RegisterSound)))
-                        Connections:register('SoundVisualizer_Removed', Workspace.DescendantRemoving:Connect(GuardRivalsCallback('SoundVisualizer_Removed', WorldESPState.DestroySound)))
-                        Connections:register('SoundVisualizer_Render', RunService.RenderStepped:Connect(GuardRivalsCallback('SoundVisualizer_Render', WorldESPState.UpdateSoundVisualizer)))
+                        Connections:register('SoundVisualizer_Added', Workspace.DescendantAdded:Connect(__PlasmaRegs.GuardRivalsCallback('SoundVisualizer_Added', WorldESPState.RegisterSound)))
+                        Connections:register('SoundVisualizer_Removed', Workspace.DescendantRemoving:Connect(__PlasmaRegs.GuardRivalsCallback('SoundVisualizer_Removed', WorldESPState.DestroySound)))
+                        Connections:register('SoundVisualizer_Render', RunService.RenderStepped:Connect(__PlasmaRegs.GuardRivalsCallback('SoundVisualizer_Render', WorldESPState.UpdateSoundVisualizer)))
                         for _, descendant in ipairs(Workspace:GetDescendants()) do
                             WorldESPState.RegisterSound(descendant)
                         end
@@ -41507,9 +41508,9 @@ ErrorReporter.set_game(GameName)
                 label.Size = UDim2.new(1, 0, 0, 14)
                 label.BackgroundTransparency = 1
                 label.Font = Enum.Font.Code
-                label.TextColor3 = PLAYER_CARD_THEME.BarTextColor
+                label.TextColor3 = __PlasmaRegs.PLAYER_CARD_THEME.BarTextColor
                 label.TextSize = 13
-                label.TextStrokeColor3 = PLAYER_CARD_THEME.Classic.BoxOutlineColor
+                label.TextStrokeColor3 = __PlasmaRegs.PLAYER_CARD_THEME.Classic.BoxOutlineColor
                 label.TextStrokeTransparency = 0
                 label.TextXAlignment = textXAlignment or Enum.TextXAlignment.Center
                 label.ZIndex = 24
@@ -41520,7 +41521,7 @@ ErrorReporter.set_game(GameName)
             local function CreateEspPreviewSegment(parent)
                 local segment = Instance.new('Frame')
                 segment.BackgroundColor3 = Color3.new(1, 1, 1)
-                segment.BorderColor3 = PLAYER_CARD_THEME.Classic.BoxOutlineColor
+                segment.BorderColor3 = __PlasmaRegs.PLAYER_CARD_THEME.Classic.BoxOutlineColor
                 segment.BorderSizePixel = 1
                 segment.ZIndex = 22
                 segment.Visible = false
@@ -41563,12 +41564,12 @@ ErrorReporter.set_game(GameName)
                     return
                 end
 
-                local settings = EspRenderSettings
+                local settings = __PlasmaRegs.EspRenderSettings
                 local color = settings.VisibleColor
                 state.Overlay.Visible = settings.Enabled
                 state.Highlight.Enabled = settings.Enabled and settings.ShowHighlight
                 state.Highlight.FillColor = color
-                state.Highlight.OutlineColor = BlendColor(color, PLAYER_CARD_THEME.FrameColor, 0.24)
+                state.Highlight.OutlineColor = __PlasmaRegs.BlendColor(color, __PlasmaRegs.PLAYER_CARD_THEME.FrameColor, 0.24)
                 state.Highlight.FillTransparency = settings.FillAlpha
                 state.Highlight.OutlineTransparency = settings.OutlineAlpha
 
@@ -41610,7 +41611,7 @@ ErrorReporter.set_game(GameName)
                 end
                 state.HealthFill.BackgroundColor3 = settings.UseVerticalHealth
                     and EspClassic.GetReactiveBarColor(0.75)
-                    or GetHealthBarColor(0.75)
+                    or __PlasmaRegs.GetHealthBarColor(0.75)
 
                 state.AmmoNumber.Visible = settings.ShowAmmoText
                 state.AmmoNumber.Text = '20/30'
@@ -41800,23 +41801,23 @@ ErrorReporter.set_game(GameName)
 
                 local orbitDragging = false
                 local orbitLastPosition = nil
-                orbitButton.MouseEnter:Connect(GuardRivalsCallback('EspPreview_HoverScroll', function()
+                orbitButton.MouseEnter:Connect(__PlasmaRegs.GuardRivalsCallback('EspPreview_HoverScroll', function()
                     for _, side in ipairs(groupbox.Tab.Sides) do
                         side.ScrollingEnabled = false
                     end
                 end))
-                orbitButton.MouseLeave:Connect(GuardRivalsCallback('EspPreview_HoverScroll', function()
+                orbitButton.MouseLeave:Connect(__PlasmaRegs.GuardRivalsCallback('EspPreview_HoverScroll', function()
                     for _, side in ipairs(groupbox.Tab.Sides) do
                         side.ScrollingEnabled = true
                     end
                 end))
-                orbitButton.InputBegan:Connect(GuardRivalsCallback('EspPreview_OrbitDrag', function(input)
+                orbitButton.InputBegan:Connect(__PlasmaRegs.GuardRivalsCallback('EspPreview_OrbitDrag', function(input)
                     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                         orbitDragging = true
                         orbitLastPosition = nil
                     end
                 end))
-                orbitButton.InputChanged:Connect(GuardRivalsCallback('EspPreview_OrbitZoom', function(input)
+                orbitButton.InputChanged:Connect(__PlasmaRegs.GuardRivalsCallback('EspPreview_OrbitZoom', function(input)
                     if input.UserInputType ~= Enum.UserInputType.MouseWheel then
                         return
                     end
@@ -41827,7 +41828,7 @@ ErrorReporter.set_game(GameName)
                     EspPreviewOrbit.DistanceMultiplier = math.clamp(EspPreviewOrbit.DistanceMultiplier * 0.85 ^ (-direction), 0.2, 6)
                     UpdateEspPreviewCamera(viewport.Camera)
                 end))
-                Library:GiveSignal(UserInputService.InputChanged:Connect(GuardRivalsCallback('EspPreview_OrbitDrag', function(input)
+                Library:GiveSignal(UserInputService.InputChanged:Connect(__PlasmaRegs.GuardRivalsCallback('EspPreview_OrbitDrag', function(input)
                     if not orbitDragging then
                         return
                     end
@@ -41843,7 +41844,7 @@ ErrorReporter.set_game(GameName)
                     end
                     orbitLastPosition = position
                 end)))
-                Library:GiveSignal(UserInputService.InputEnded:Connect(GuardRivalsCallback('EspPreview_OrbitDrag', function(input)
+                Library:GiveSignal(UserInputService.InputEnded:Connect(__PlasmaRegs.GuardRivalsCallback('EspPreview_OrbitDrag', function(input)
                     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                         orbitDragging = false
                         orbitLastPosition = nil
@@ -41899,7 +41900,7 @@ ErrorReporter.set_game(GameName)
                     target.Size = UDim2.fromOffset(math.round(maxX - minX), math.round(maxY - minY))
                 end
                 UpdateEspPreviewOverlayRect()
-                viewportFrame:GetPropertyChangedSignal('AbsoluteSize'):Connect(GuardRivalsCallback('EspPreview_Layout', UpdateEspPreviewOverlayRect))
+                viewportFrame:GetPropertyChangedSignal('AbsoluteSize'):Connect(__PlasmaRegs.GuardRivalsCallback('EspPreview_Layout', UpdateEspPreviewOverlayRect))
 
                 local boxSegments = table.create(8)
                 for segmentIndex = 1, 8 do
@@ -41932,8 +41933,8 @@ ErrorReporter.set_game(GameName)
                 )
 
                 local healthRail = Instance.new('Frame')
-                healthRail.BackgroundColor3 = PLAYER_CARD_THEME.BarBackgroundColor
-                healthRail.BorderColor3 = PLAYER_CARD_THEME.Classic.BoxOutlineColor
+                healthRail.BackgroundColor3 = __PlasmaRegs.PLAYER_CARD_THEME.BarBackgroundColor
+                healthRail.BorderColor3 = __PlasmaRegs.PLAYER_CARD_THEME.Classic.BoxOutlineColor
                 healthRail.BorderSizePixel = 1
                 healthRail.ZIndex = 23
                 healthRail.Parent = target
@@ -41984,7 +41985,7 @@ ErrorReporter.set_game(GameName)
                 }
                 RivalsRuntimeBridge.UpdateEspPreview()
 
-                task.spawn(GuardRivalsCallback('EspPreview_Avatar', function()
+                task.spawn(__PlasmaRegs.GuardRivalsCallback('EspPreview_Avatar', function()
                     local avatarModel = BuildEspPreviewAvatarModel()
                     if avatarModel == nil then
                         return
@@ -42018,7 +42019,7 @@ ErrorReporter.set_game(GameName)
             -- UI
             -- =============================================
 
-            local Window = GameBootstrap.create_window({
+            local Window = __PlasmaRegs.GameBootstrap.create_window({
                 library = Library,
                 script_paths = ScriptPaths,
                 auto_show_config = AutoShowConfig,
@@ -42270,7 +42271,7 @@ ErrorReporter.set_game(GameName)
                         },
                         Remove = {
                             Title = 'Remove Selected', Variant = 'Destructive', Order = 2,
-                            Callback = GuardRivalsCallback('CombatFeedback_RemoveCustomSound', function()
+                            Callback = __PlasmaRegs.GuardRivalsCallback('CombatFeedback_RemoveCustomSound', function()
                                 if feedback.RemoveCustomSound(Options.P1S17D1 and Options.P1S17D1.Value) then
                                     Options.P1S17D1:SetValue(nil)
                                     Library:Notify('Removed custom sound.')
@@ -42281,7 +42282,7 @@ ErrorReporter.set_game(GameName)
                         },
                         Add = {
                             Title = 'Add Sound', Variant = 'Primary', Order = 3,
-                            Callback = GuardRivalsCallback('CombatFeedback_AddCustomSound', function()
+                            Callback = __PlasmaRegs.GuardRivalsCallback('CombatFeedback_AddCustomSound', function()
                                 if feedback.AddCustomSound(
                                     Options.P1S17I1 and Options.P1S17I1.Value,
                                     Options.P1S17I2 and Options.P1S17I2.Value
@@ -42325,7 +42326,7 @@ ErrorReporter.set_game(GameName)
                         },
                         Remove = {
                             Title = 'Remove Selected', Variant = 'Destructive', Order = 2,
-                            Callback = GuardRivalsCallback('WorldVisuals_RemoveCustomSkybox', function()
+                            Callback = __PlasmaRegs.GuardRivalsCallback('WorldVisuals_RemoveCustomSkybox', function()
                                 if world.RemoveSelectedCustomSkybox() then
                                     Library:Notify('Removed custom skybox.')
                                 else
@@ -42335,7 +42336,7 @@ ErrorReporter.set_game(GameName)
                         },
                         Add = {
                             Title = 'Add Skybox', Variant = 'Primary', Order = 3,
-                            Callback = GuardRivalsCallback('WorldVisuals_AddCustomSkybox', function()
+                            Callback = __PlasmaRegs.GuardRivalsCallback('WorldVisuals_AddCustomSkybox', function()
                                 if world.AddCustomSkyboxFromOptions() then
                                     Library:Notify('Added custom skybox.')
                                 else
@@ -42530,7 +42531,7 @@ ErrorReporter.set_game(GameName)
                 Text = 'Aimbot',
                 NoUI = false,
             })
-            RefreshAimbotEnabledToggleKeypickerState = AimbotBridge.SyncAimbotToggleKeypickerToUi(aimbotToggle, aimbotKeypicker)
+            __PlasmaRegs.RefreshAimbotEnabledToggleKeypickerState = __PlasmaRegs.AimbotBridge.SyncAimbotToggleKeypickerToUi(aimbotToggle, aimbotKeypicker)
 
             P2S1:AddDropdown('P2S1D1', {
                 Values = {'Silent', 'Camera'},
@@ -42841,7 +42842,7 @@ ErrorReporter.set_game(GameName)
                     Default = false,
                     Tooltip = 'Shows expanding pulses where sounds come from.',
                 })
-                soundPulsesToggle:OnChanged(GuardRivalsCallback('SoundVisualizer_ToggleChanged', function(value)
+                soundPulsesToggle:OnChanged(__PlasmaRegs.GuardRivalsCallback('SoundVisualizer_ToggleChanged', function(value)
                     WorldESPState.SetSoundVisualizerEnabled(value)
                 end))
                 SoundGroup:AddDropdown('P1S3D1', {
@@ -42885,7 +42886,7 @@ ErrorReporter.set_game(GameName)
                     Default = false,
                     Tooltip = 'Plays effects when you damage someone: sound and chams.',
                 })
-                hitFeedbackToggle:OnChanged(GuardRivalsCallback('CombatFeedback_HitToggle', feedback.RefreshBinding))
+                hitFeedbackToggle:OnChanged(__PlasmaRegs.GuardRivalsCallback('CombatFeedback_HitToggle', feedback.RefreshBinding))
 
                 HitFeedbackGroup:AddToggle('P1S15T2', {
                     Text = 'Play Sound',
@@ -42923,7 +42924,7 @@ ErrorReporter.set_game(GameName)
                     Text = 'Disable Game Sound',
                     Default = false,
                     Tooltip = "Mutes the game's own hitmarker sound so only your custom hit sound plays.",
-                }):OnChanged(GuardRivalsCallback('NativeRemovals_GameHitsound', RivalsRuntimeBridge.NativeRemovals.RefreshAll))
+                }):OnChanged(__PlasmaRegs.GuardRivalsCallback('NativeRemovals_GameHitsound', RivalsRuntimeBridge.NativeRemovals.RefreshAll))
 
                 HitFeedbackGroup:AddToggle('P1S15T4', {
                     Text = 'Chams',
@@ -42953,7 +42954,7 @@ ErrorReporter.set_game(GameName)
                     Default = false,
                     Tooltip = 'Plays effects when you eliminate someone: sound and chams.',
                 })
-                killFeedbackToggle:OnChanged(GuardRivalsCallback('CombatFeedback_KillToggle', feedback.RefreshBinding))
+                killFeedbackToggle:OnChanged(__PlasmaRegs.GuardRivalsCallback('CombatFeedback_KillToggle', feedback.RefreshBinding))
 
                 KillFeedbackGroup:AddToggle('P1S16T2', {
                     Text = 'Play Sound',
@@ -43000,7 +43001,7 @@ ErrorReporter.set_game(GameName)
                 local CustomSoundsGroup = VisualsTab:AddLeftGroupbox('Custom Sounds')
                 CustomSoundsGroup:AddButton({
                     Text = 'Manage Custom Sounds',
-                    Func = GuardRivalsCallback(
+                    Func = __PlasmaRegs.GuardRivalsCallback(
                         'CombatFeedback_OpenCustomSoundsDialog',
                         feedback.OpenCustomSoundsDialog
                     ),
@@ -43013,7 +43014,7 @@ ErrorReporter.set_game(GameName)
                     Default = false,
                     Tooltip = 'Draws a glowing beam along every shot - yours and everyone else\'s.',
                 })
-                bulletTracerToggle:OnChanged(GuardRivalsCallback('BulletTracers_Toggle', feedback.RefreshBinding))
+                bulletTracerToggle:OnChanged(__PlasmaRegs.GuardRivalsCallback('BulletTracers_Toggle', feedback.RefreshBinding))
                 BulletTracerGroup:AddLabel('Color'):AddColorPicker('P1S18C1', {
                     Default = Color3.fromRGB(120, 220, 255),
                     Title = 'Bullet Tracer Color',
@@ -43158,7 +43159,7 @@ ErrorReporter.set_game(GameName)
 
                 local function BindViewmodelVisualOption(control)
                     if control and type(control.OnChanged) == 'function' then
-                        control:OnChanged(GuardRivalsCallback('ViewmodelVisuals_OptionChanged', RivalsRuntimeBridge.ViewmodelVisuals.RefreshAll))
+                        control:OnChanged(__PlasmaRegs.GuardRivalsCallback('ViewmodelVisuals_OptionChanged', RivalsRuntimeBridge.ViewmodelVisuals.RefreshAll))
                     end
                     return control
                 end
@@ -43223,7 +43224,7 @@ ErrorReporter.set_game(GameName)
                     Values = RivalsRuntimeBridge.ViewmodelVisuals.CrosshairPresetOrder,
                     Multi = false, Text = 'Preset', AllowNull = true, Searchable = true,
                     Tooltip = 'Ready-made crosshairs styled after popular shooters. Picking one turns the custom crosshair on and fills in the settings below - tweak anything afterwards.',
-                    Callback = GuardRivalsCallback('ViewmodelVisuals_ApplyCrosshairPreset', function(value)
+                    Callback = __PlasmaRegs.GuardRivalsCallback('ViewmodelVisuals_ApplyCrosshairPreset', function(value)
                         RivalsRuntimeBridge.ViewmodelVisuals.ApplyCrosshairPreset(value)
                     end),
                 })
@@ -43398,7 +43399,7 @@ ErrorReporter.set_game(GameName)
 
                 local function BindVisualRemovalOption(control)
                     if control and type(control.OnChanged) == 'function' then
-                        control:OnChanged(GuardRivalsCallback(
+                        control:OnChanged(__PlasmaRegs.GuardRivalsCallback(
                             'NativeRemovals_OptionChanged', RivalsRuntimeBridge.NativeRemovals.RefreshAll))
                     end
                     return control
@@ -43432,7 +43433,7 @@ ErrorReporter.set_game(GameName)
 
                 local function BindWorldVisualOption(control)
                     if control and type(control.OnChanged) == 'function' then
-                        control:OnChanged(GuardRivalsCallback('WorldVisuals_OptionChanged', RivalsRuntimeBridge.WorldVisuals.RefreshAll))
+                        control:OnChanged(__PlasmaRegs.GuardRivalsCallback('WorldVisuals_OptionChanged', RivalsRuntimeBridge.WorldVisuals.RefreshAll))
                     end
                     return control
                 end
@@ -43442,7 +43443,7 @@ ErrorReporter.set_game(GameName)
                     Values = RivalsRuntimeBridge.WorldVisuals.WorldPresetOrder,
                     Multi = false, Text = 'Theme', AllowNull = true, Searchable = true,
                     Tooltip = 'One-click world looks. Picking a theme sets the lighting, fog, bloom, colors, sun rays, atmosphere, and skybox below - tweak anything afterwards. Weather, Lightning and Ambience stay yours. Game Default restores the game\'s own look.',
-                    Callback = GuardRivalsCallback('WorldVisuals_ApplyPreset', function(value)
+                    Callback = __PlasmaRegs.GuardRivalsCallback('WorldVisuals_ApplyPreset', function(value)
                         RivalsRuntimeBridge.WorldVisuals.ApplyWorldPreset(value)
                     end),
                 })
@@ -43608,7 +43609,7 @@ ErrorReporter.set_game(GameName)
                 BindWorldVisualOption(P1S12:AddToggle('P1S12T1', { Text = 'Skybox', Default = false }))
                 P1S12:AddButton({
                     Text = 'Manage Custom Skyboxes',
-                    Func = GuardRivalsCallback(
+                    Func = __PlasmaRegs.GuardRivalsCallback(
                         'WorldVisuals_OpenCustomSkyboxesDialog',
                         RivalsRuntimeBridge.WorldVisuals.OpenCustomSkyboxesDialog
                     ),
@@ -43651,7 +43652,7 @@ ErrorReporter.set_game(GameName)
                     Values = RivalsRuntimeBridge.WorldVisuals.AmbiencePresetOrder,
                     Multi = false, Text = 'Preset', AllowNull = true,
                     Tooltip = 'Popular ambient loops. Picking one fills the sound box below - you can still paste your own ID or URL instead.',
-                    Callback = GuardRivalsCallback('WorldVisuals_AmbiencePreset', function(value)
+                    Callback = __PlasmaRegs.GuardRivalsCallback('WorldVisuals_AmbiencePreset', function(value)
                         local source = RivalsRuntimeBridge.WorldVisuals.AmbiencePresets[value]
                         if source and Options.P1S14I1 and Options.P1S14I1.Value ~= source then
                             Options.P1S14I1:SetValue(source)
@@ -43879,7 +43880,7 @@ ErrorReporter.set_game(GameName)
                     Text = 'Unlock All Cosmetics',
                     Default = false,
                     Tooltip = 'Unlocks skins, wraps, charms, finishers, and emotes in the game\'s Customize menus. Equip them there like normal.',
-                    Callback = GuardRivalsCallback('Cosmetics_Enabled_Changed', function(enabled)
+                    Callback = __PlasmaRegs.GuardRivalsCallback('Cosmetics_Enabled_Changed', function(enabled)
                         if enabled then
                             pcall(RivalsRuntimeBridge.ApplyRivalsCosmetics)
                             pcall(RivalsRuntimeBridge.RefreshNativeRivalsCosmetics)
@@ -43911,12 +43912,12 @@ ErrorReporter.set_game(GameName)
                     Tooltip = 'Respawns you automatically when the death prompt appears.',
                 })
 
-                Toggles.P8S1T1:OnChanged(GuardRivalsCallback('AutoHeal_ToggleChanged', function(value)
+                Toggles.P8S1T1:OnChanged(__PlasmaRegs.GuardRivalsCallback('AutoHeal_ToggleChanged', function(value)
                     if value and UpdateRivalsPickupFeatures then
                         UpdateRivalsPickupFeatures()
                     end
                 end))
-                Toggles.P8S1T2:OnChanged(GuardRivalsCallback('AutoAmmo_ToggleChanged', function(value)
+                Toggles.P8S1T2:OnChanged(__PlasmaRegs.GuardRivalsCallback('AutoAmmo_ToggleChanged', function(value)
                     if value and UpdateRivalsPickupFeatures then
                         UpdateRivalsPickupFeatures()
                     end
@@ -44002,7 +44003,7 @@ ErrorReporter.set_game(GameName)
                 DepAutoLoadout:SetupDependencies({{ Toggles.P8S5T1, true }})
                 RivalsRuntimeBridge.RefreshAutoLoadoutDropdownValues()
 
-                Toggles.P8S5T1:OnChanged(GuardRivalsCallback('AutoLoadout_ToggleChanged', function(value)
+                Toggles.P8S5T1:OnChanged(__PlasmaRegs.GuardRivalsCallback('AutoLoadout_ToggleChanged', function(value)
                     if value then
                         RivalsRuntimeBridge.QueueAutoLoadoutSubmission()
                     else
@@ -44013,7 +44014,7 @@ ErrorReporter.set_game(GameName)
                 for _, optionId in ipairs({'P8S5D1', 'P8S5D2', 'P8S5D3', 'P8S5D4'}) do
                     local option = Options[optionId]
                     if option and type(option.OnChanged) == 'function' then
-                        option:OnChanged(GuardRivalsCallback(string.format('AutoLoadout_%s_Changed', optionId), function()
+                        option:OnChanged(__PlasmaRegs.GuardRivalsCallback(string.format('AutoLoadout_%s_Changed', optionId), function()
                             if RivalsAutoLoadoutState.RefreshingDropdownValues > 0 then
                                 return
                             end
@@ -44031,10 +44032,10 @@ ErrorReporter.set_game(GameName)
                     RivalsRuntimeBridge.RefreshAutoLoadoutDropdownValues()
                     RivalsRuntimeBridge.QueueAutoLoadoutSubmission()
                 end
-                Toggles.P8S5T3:OnChanged(GuardRivalsCallback('AutoLoadout_PerMapChanged', RefreshAutoLoadoutProfile))
-                Toggles.P8S5T4:OnChanged(GuardRivalsCallback('AutoLoadout_MultipleChanged', RefreshAutoLoadoutProfile))
-                Options.P8S5D7:OnChanged(GuardRivalsCallback('AutoLoadout_MapChanged', RefreshAutoLoadoutProfile))
-                Options.P8S5D8:OnChanged(GuardRivalsCallback('AutoLoadout_PriorityChanged', RefreshAutoLoadoutProfile))
+                Toggles.P8S5T3:OnChanged(__PlasmaRegs.GuardRivalsCallback('AutoLoadout_PerMapChanged', RefreshAutoLoadoutProfile))
+                Toggles.P8S5T4:OnChanged(__PlasmaRegs.GuardRivalsCallback('AutoLoadout_MultipleChanged', RefreshAutoLoadoutProfile))
+                Options.P8S5D7:OnChanged(__PlasmaRegs.GuardRivalsCallback('AutoLoadout_MapChanged', RefreshAutoLoadoutProfile))
+                Options.P8S5D8:OnChanged(__PlasmaRegs.GuardRivalsCallback('AutoLoadout_PriorityChanged', RefreshAutoLoadoutProfile))
 
                 P3S5:AddToggle('P8S5T2', {
                     Text = 'Auto Ban Weapons',
@@ -44060,14 +44061,14 @@ ErrorReporter.set_game(GameName)
                 })
                 DepAutoBan:SetupDependencies({{ Toggles.P8S5T2, true }})
 
-                Toggles.P8S5T2:OnChanged(GuardRivalsCallback('AutoBan_ToggleChanged', function(value)
+                Toggles.P8S5T2:OnChanged(__PlasmaRegs.GuardRivalsCallback('AutoBan_ToggleChanged', function(value)
                     RivalsRuntimeBridge.RegisterAutoBanSignals()
                     if value then
                         RivalsRuntimeBridge.TryAutoBanVote()
                     end
                 end))
                 for _, optionId in ipairs({'P8S5D5', 'P8S5D6'}) do
-                    Options[optionId]:OnChanged(GuardRivalsCallback(string.format('AutoBan_%s_Changed', optionId), function()
+                    Options[optionId]:OnChanged(__PlasmaRegs.GuardRivalsCallback(string.format('AutoBan_%s_Changed', optionId), function()
                         RivalsRuntimeBridge.TryAutoBanVote()
                     end))
                 end
@@ -44088,11 +44089,11 @@ ErrorReporter.set_game(GameName)
                     MaxVisibleDropdownItems = 12,
                 })
                 DepAutoVote:SetupDependencies({{ Toggles.P8S5T5, true }})
-                Toggles.P8S5T5:OnChanged(GuardRivalsCallback('AutoVote_ToggleChanged', function()
+                Toggles.P8S5T5:OnChanged(__PlasmaRegs.GuardRivalsCallback('AutoVote_ToggleChanged', function()
                     RivalsRuntimeBridge.RegisterAutoBanSignals()
                     RivalsRuntimeBridge.TryAutoBanVote()
                 end))
-                Options.P8S5D9:OnChanged(GuardRivalsCallback('AutoVote_MapsChanged', function()
+                Options.P8S5D9:OnChanged(__PlasmaRegs.GuardRivalsCallback('AutoVote_MapsChanged', function()
                     RivalsRuntimeBridge.TryAutoBanVote()
                 end))
 
@@ -44112,11 +44113,11 @@ ErrorReporter.set_game(GameName)
                     Tooltip = 'Joins the selected mode and re-queues automatically after each match.',
                 })
 
-                Toggles.P8S6T1:OnChanged(GuardRivalsCallback('AutoQueue_ToggleChanged', function(value)
+                Toggles.P8S6T1:OnChanged(__PlasmaRegs.GuardRivalsCallback('AutoQueue_ToggleChanged', function(value)
                     RivalsRuntimeBridge.OnAutoQueueToggled(value)
                 end))
 
-                Options.P8S6D1:OnChanged(GuardRivalsCallback('AutoQueue_ModeChanged', function()
+                Options.P8S6D1:OnChanged(__PlasmaRegs.GuardRivalsCallback('AutoQueue_ModeChanged', function()
                     RivalsRuntimeBridge.OnAutoQueueModeChanged()
                 end))
 
@@ -44135,7 +44136,7 @@ ErrorReporter.set_game(GameName)
 
                 local function ClaimAllRivalsBundle()
                     local pdc = ResolvePlayerDataController()
-                    if not pdc or not IsPlayerDataControllerReady() then
+                    if not pdc or not __PlasmaRegs.IsPlayerDataControllerReady() then
                         Library:Notify({ Title = 'RIVALS', Description = 'Player data not ready yet, try again in a moment.', Time = 3 })
                         return
                     end
@@ -44150,7 +44151,7 @@ ErrorReporter.set_game(GameName)
                         if pdc:Get(info.flag) then
                             dailySkippedAlready = dailySkippedAlready + 1
                         else
-                            local r = ResolveRivalsDataRemote(info.remote, 'RemoteEvent')
+                            local r = __PlasmaRegs.ResolveRivalsDataRemote(info.remote, 'RemoteEvent')
                             if r then
                                 local ok = pcall(r.FireServer, r)
                                 if ok then
@@ -44164,7 +44165,7 @@ ErrorReporter.set_game(GameName)
                     local passClaimed = 0
                     local passNotActive, passNoProgress = false, false
                     do
-                        local passRemote = ResolveRivalsDataRemote('ClaimBattlePassReward', 'RemoteEvent')
+                        local passRemote = __PlasmaRegs.ResolveRivalsDataRemote('ClaimBattlePassReward', 'RemoteEvent')
                         if passRemote then
                             local modulesFolder = ReplicatedStorage:FindFirstChild('Modules')
                             local seasonLibraryModule = modulesFolder and modulesFolder:FindFirstChild('SeasonLibrary')
@@ -44216,7 +44217,7 @@ ErrorReporter.set_game(GameName)
                     if duelState and (duelState.IsInDuel or duelState.IsInShootingRange) then
                         capsuleSkippedDuel = true
                     else
-                        local capsuleRemote = ResolveRivalsDataRemote('UseUnclaimedReward', 'RemoteFunction')
+                        local capsuleRemote = __PlasmaRegs.ResolveRivalsDataRemote('UseUnclaimedReward', 'RemoteFunction')
                         if capsuleRemote then
                             local maxQty = 99
                             local modulesFolder = ReplicatedStorage:FindFirstChild('Modules')
@@ -44308,7 +44309,7 @@ ErrorReporter.set_game(GameName)
                             Text = playerSpooferLabels[field.key],
                             Default = false,
                         })
-                        toggle:OnChanged(GuardRivalsCallback(
+                        toggle:OnChanged(__PlasmaRegs.GuardRivalsCallback(
                             'PlayerSpoofer_Toggle', RivalsRuntimeBridge.PlayerSpoofer.RefreshAll))
                         if field.control ~= 'const' then
                             local valueId = 'PSpoof' .. scope.suffix .. field.key .. 'V'
@@ -44320,7 +44321,7 @@ ErrorReporter.set_game(GameName)
                                 AllowEmpty = true,
                                 EmptyReset = '',
                             })
-                            Options[valueId]:OnChanged(GuardRivalsCallback(
+                            Options[valueId]:OnChanged(__PlasmaRegs.GuardRivalsCallback(
                                 'PlayerSpoofer_Value', RivalsRuntimeBridge.PlayerSpoofer.RefreshAll))
                             valueBox:SetupDependencies({{ Toggles[toggleId], true }})
                         end
@@ -44330,7 +44331,7 @@ ErrorReporter.set_game(GameName)
                 local P10S1 = P10:AddLeftGroupbox('Rewards')
                 P10S1:AddButton({
                     Text = 'Claim All',
-                    Func = GuardRivalsCallback('Rewards_ClaimAll', ClaimAllRivalsBundle),
+                    Func = __PlasmaRegs.GuardRivalsCallback('Rewards_ClaimAll', ClaimAllRivalsBundle),
                     Tooltip = 'Opens all capsules (charms etc) and claims daily + pass rewards.',
                 })
 
@@ -44338,7 +44339,7 @@ ErrorReporter.set_game(GameName)
 
                 local function BindMovementControl(control)
                     if control and type(control.OnChanged) == 'function' then
-                        control:OnChanged(GuardRivalsCallback(
+                        control:OnChanged(__PlasmaRegs.GuardRivalsCallback(
                             'Movement_OptionChanged', RivalsRuntimeBridge.Movement.RefreshAll))
                     end
                     return control
@@ -44460,11 +44461,11 @@ ErrorReporter.set_game(GameName)
                     Text = 'End', Default = 100, Min = 0, Max = 100, Rounding = 0, Compact = true,
                     Suffix = '%',
                 })
-                Toggles.P10S6T1:OnChanged(GuardRivalsCallback(
+                Toggles.P10S6T1:OnChanged(__PlasmaRegs.GuardRivalsCallback(
                     'AnimationPlayer_Enabled', RivalsRuntimeBridge.AnimationPlayer.RefreshAll))
-                Options.P10S6I1:OnChanged(GuardRivalsCallback(
+                Options.P10S6I1:OnChanged(__PlasmaRegs.GuardRivalsCallback(
                     'AnimationPlayer_CustomId', RivalsRuntimeBridge.AnimationPlayer.RefreshAll))
-                Options.P10S6S1:OnChanged(GuardRivalsCallback(
+                Options.P10S6S1:OnChanged(__PlasmaRegs.GuardRivalsCallback(
                     'AnimationPlayer_Speed', RivalsRuntimeBridge.AnimationPlayer.AdjustSpeed))
 
                 local P10S4 = MovementTab:AddRightGroupbox('Movement Recorder')
@@ -44510,7 +44511,7 @@ ErrorReporter.set_game(GameName)
                 })
                 P10S4:AddButton({
                     Text = 'Save Recording',
-                    Func = GuardRivalsCallback('MovementRecorder_Save', function()
+                    Func = __PlasmaRegs.GuardRivalsCallback('MovementRecorder_Save', function()
                         RivalsRuntimeBridge.MovementRecorder.SaveLastRecording(
                             Options.P10S4I1 and Options.P10S4I1.Value)
                     end),
@@ -44533,27 +44534,27 @@ ErrorReporter.set_game(GameName)
                 P10S5:AddButton({
                     Text = 'Delete Recording',
                     DoubleClick = true,
-                    Func = GuardRivalsCallback('MovementRecorder_Delete', function()
+                    Func = __PlasmaRegs.GuardRivalsCallback('MovementRecorder_Delete', function()
                         RivalsRuntimeBridge.MovementRecorder.DeleteRecording(
                             Options.P10S4D2 and Options.P10S4D2.Value)
                     end),
                 })
                 P10S5:AddButton({
                     Text = 'Refresh Recordings',
-                    Func = GuardRivalsCallback('MovementRecorder_Refresh', function()
+                    Func = __PlasmaRegs.GuardRivalsCallback('MovementRecorder_Refresh', function()
                         RivalsRuntimeBridge.MovementRecorder.PersistenceLoaded = false
                         RivalsRuntimeBridge.MovementRecorder.LoadPersistence()
                         RivalsRuntimeBridge.MovementRecorder.RefreshRecordingOptions()
                     end),
                 })
 
-                Toggles.P10S4T1:OnChanged(GuardRivalsCallback(
+                Toggles.P10S4T1:OnChanged(__PlasmaRegs.GuardRivalsCallback(
                     'MovementRecorder_Enabled', RivalsRuntimeBridge.MovementRecorder.OnEnabledToggled))
-                Toggles.P10S4T4:OnChanged(GuardRivalsCallback(
+                Toggles.P10S4T4:OnChanged(__PlasmaRegs.GuardRivalsCallback(
                     'MovementRecorder_Record', RivalsRuntimeBridge.MovementRecorder.OnRecordToggled))
-                Toggles.P10S4T5:OnChanged(GuardRivalsCallback(
+                Toggles.P10S4T5:OnChanged(__PlasmaRegs.GuardRivalsCallback(
                     'MovementRecorder_Replay', RivalsRuntimeBridge.MovementRecorder.OnReplayToggled))
-                Options.P10S4D1:OnChanged(GuardRivalsCallback(
+                Options.P10S4D1:OnChanged(__PlasmaRegs.GuardRivalsCallback(
                     'MovementRecorder_Map', RivalsRuntimeBridge.MovementRecorder.RefreshRecordingOptions))
                 RivalsRuntimeBridge.MovementRecorder.RefreshRecordingOptions()
 
@@ -44569,9 +44570,9 @@ ErrorReporter.set_game(GameName)
                     Text = 'Spoof Type',
                     Tooltip = 'Which device type you appear to be playing on.',
                 })
-                Toggles.P10S7T1:OnChanged(GuardRivalsCallback(
+                Toggles.P10S7T1:OnChanged(__PlasmaRegs.GuardRivalsCallback(
                     'DeviceSpoof_Toggle', RivalsRuntimeBridge.DeviceSpoof.RefreshAll))
-                Options.P10S7D1:OnChanged(GuardRivalsCallback(
+                Options.P10S7D1:OnChanged(__PlasmaRegs.GuardRivalsCallback(
                     'DeviceSpoof_SpoofType', RivalsRuntimeBridge.DeviceSpoof.RefreshAll))
 
                 local P10S2 = P10:AddRightGroupbox('Staff Detector')
@@ -45003,12 +45004,12 @@ ErrorReporter.set_game(GameName)
                     StaffDetector.Enabled = true
                     StaffDetector.Generation = StaffDetector.Generation + 1
                     StaffDetector.Connections.PlayerAdded = Players.PlayerAdded:Connect(
-                        GuardRivalsCallback('StaffDetector_PlayerAdded', function(player)
+                        __PlasmaRegs.GuardRivalsCallback('StaffDetector_PlayerAdded', function(player)
                             StaffDetector.QueueClassification(player, 0)
                         end)
                     )
                     StaffDetector.Connections.PlayerRemoving = Players.PlayerRemoving:Connect(
-                        GuardRivalsCallback('StaffDetector_PlayerRemoving', function(player)
+                        __PlasmaRegs.GuardRivalsCallback('StaffDetector_PlayerRemoving', function(player)
                             local userId = player.UserId
                             StaffDetector.RoleCache[userId] = nil
                             StaffDetector.FriendCache[userId] = nil
@@ -45061,17 +45062,17 @@ ErrorReporter.set_game(GameName)
                     StaffDetector.UpdateNotifications()
                 end
 
-                Toggles.P10S2T1:OnChanged(GuardRivalsCallback('StaffDetector_ToggleChanged', function(value)
+                Toggles.P10S2T1:OnChanged(__PlasmaRegs.GuardRivalsCallback('StaffDetector_ToggleChanged', function(value)
                     if value then
                         StaffDetector.Start()
                     else
                         StaffDetector.Destroy()
                     end
                 end))
-                Options.P10S2D1:OnChanged(GuardRivalsCallback('StaffDetector_ModeratorActionsChanged', StaffDetector.ActionsChanged))
-                Options.P10S2D2:OnChanged(GuardRivalsCallback('StaffDetector_ModFriendActionsChanged', StaffDetector.ActionsChanged))
-                Options.P10S2C1:OnChanged(GuardRivalsCallback('StaffDetector_ColorChanged', StaffDetector.ColorChanged))
-                Library:OnUnload(GuardRivalsCallback('StaffDetector_Unload', function()
+                Options.P10S2D1:OnChanged(__PlasmaRegs.GuardRivalsCallback('StaffDetector_ModeratorActionsChanged', StaffDetector.ActionsChanged))
+                Options.P10S2D2:OnChanged(__PlasmaRegs.GuardRivalsCallback('StaffDetector_ModFriendActionsChanged', StaffDetector.ActionsChanged))
+                Options.P10S2C1:OnChanged(__PlasmaRegs.GuardRivalsCallback('StaffDetector_ColorChanged', StaffDetector.ColorChanged))
+                Library:OnUnload(__PlasmaRegs.GuardRivalsCallback('StaffDetector_Unload', function()
                     StaffDetector.Destroy(true)
                 end))
 
@@ -45238,9 +45239,9 @@ ErrorReporter.set_game(GameName)
                 RivalsRuntimeBridge.CombatFeedback.Destroy()
                 RivalsRuntimeBridge.ResetRivalsCosmetics()
                 RivalsModsState.RestoreHooks()
-                AimbotBridge.ResetAimbotRuntimeState()
-                AimbotBridge.ResetTriggerbotReactionState()
-                AimbotBridge.ResetCameraAimRandomState()
+                __PlasmaRegs.AimbotBridge.ResetAimbotRuntimeState()
+                __PlasmaRegs.AimbotBridge.ResetTriggerbotReactionState()
+                __PlasmaRegs.AimbotBridge.ResetCameraAimRandomState()
                 RivalsRuntimeBridge.ResetFlickbot()
                 RivalsRagebotState.Target = nil
                 RivalsRagebotState.HoldCFrame = nil
@@ -45250,56 +45251,56 @@ ErrorReporter.set_game(GameName)
                 RivalsRuntimeBridge.ResetAutoLoadoutState()
                 RivalsRuntimeBridge.ResetAutoBanState()
                 RivalsRuntimeBridge.ResetTripmineAutomation()
-                LocalPickupObserver.ResetDropTracking()
-                AimbotTriggerbotLastShotAt = 0
-                MeleeFastFire.LastShotAt = 0
+                __PlasmaRegs.LocalPickupObserver.ResetDropTracking()
+                __PlasmaRegs.AimbotTriggerbotLastShotAt = 0
+                __PlasmaRegs.MeleeFastFire.LastShotAt = 0
                 RivalsRuntimeBridge.DestroyAimbotStatusNotification()
                 AimbotInputState.LeftMouse = false
                 AimbotInputState.RightMouse = false
                 AimbotInputState.TouchCount = 0
-                AimbotFovCircle.Visible = false
-                pcall(function() AimbotFovCircle:Remove() end)
-                DestroyAllESP()
+                __PlasmaRegs.AimbotFovCircle.Visible = false
+                pcall(function() __PlasmaRegs.AimbotFovCircle:Remove() end)
+                __PlasmaRegs.DestroyAllESP()
                 WorldESPState.DestroyAllThrowable()
                 WorldESPState.DestroyAllHazard()
                 WorldESPState.DestroyAllSoundVisualizer()
-                DestroyRuntimeIssueNotification()
+                __PlasmaRegs.DestroyRuntimeIssueNotification()
             end
 
             function RivalsRuntime.RegisterPlayerLifecycle()
                 RivalsRuntimeBridge.NextESPReconcileAt = 0
-                if EspRenderSettings.Enabled then
-                    ReconcileESPPlayers()
+                if __PlasmaRegs.EspRenderSettings.Enabled then
+                    __PlasmaRegs.ReconcileESPPlayers()
                 end
 
-                Library:GiveSignal(Players.PlayerRemoving:Connect(GuardRivalsCallback('Player_Removing', function(player)
-                    DestroyESP(player)
+                Library:GiveSignal(Players.PlayerRemoving:Connect(__PlasmaRegs.GuardRivalsCallback('Player_Removing', function(player)
+                    __PlasmaRegs.DestroyESP(player)
                 end)))
 
-                EnsureWeaponInfoTracking()
+                __PlasmaRegs.EnsureWeaponInfoTracking()
             end
 
             function RivalsRuntime.RegisterWorldLifecycle()
                 for _, child in ipairs(Workspace:GetChildren()) do
                     WorldESPState.RegisterThrowable(child)
-                    LocalPickupObserver.ObserveDrop(child)
+                    __PlasmaRegs.LocalPickupObserver.ObserveDrop(child)
                 end
-                Connections:register('Throwable_Added', Workspace.ChildAdded:Connect(GuardRivalsCallback('Throwable_Added', WorldESPState.RegisterThrowable)))
-                Connections:register('Throwable_Removed', Workspace.ChildRemoved:Connect(GuardRivalsCallback('Throwable_Removed', WorldESPState.DestroyThrowable)))
-                Connections:register('PickupDrop_Added', Workspace.ChildAdded:Connect(GuardRivalsCallback('PickupDrop_Added', LocalPickupObserver.ObserveDrop)))
-                Connections:register('PickupDrop_Removed', Workspace.ChildRemoved:Connect(GuardRivalsCallback('PickupDrop_Removed', LocalPickupObserver.UnobserveDrop)))
+                Connections:register('Throwable_Added', Workspace.ChildAdded:Connect(__PlasmaRegs.GuardRivalsCallback('Throwable_Added', WorldESPState.RegisterThrowable)))
+                Connections:register('Throwable_Removed', Workspace.ChildRemoved:Connect(__PlasmaRegs.GuardRivalsCallback('Throwable_Removed', WorldESPState.DestroyThrowable)))
+                Connections:register('PickupDrop_Added', Workspace.ChildAdded:Connect(__PlasmaRegs.GuardRivalsCallback('PickupDrop_Added', __PlasmaRegs.LocalPickupObserver.ObserveDrop)))
+                Connections:register('PickupDrop_Removed', Workspace.ChildRemoved:Connect(__PlasmaRegs.GuardRivalsCallback('PickupDrop_Removed', __PlasmaRegs.LocalPickupObserver.UnobserveDrop)))
 
                 for _, descendant in ipairs(Workspace:GetDescendants()) do
                     WorldESPState.RegisterHazard(descendant)
                 end
-                Connections:register('Hazard_Added', Workspace.DescendantAdded:Connect(GuardRivalsCallback('Hazard_Added', WorldESPState.RegisterHazard)))
-                Connections:register('Hazard_Removed', Workspace.DescendantRemoving:Connect(GuardRivalsCallback('Hazard_Removed', WorldESPState.DestroyHazard)))
+                Connections:register('Hazard_Added', Workspace.DescendantAdded:Connect(__PlasmaRegs.GuardRivalsCallback('Hazard_Added', WorldESPState.RegisterHazard)))
+                Connections:register('Hazard_Removed', Workspace.DescendantRemoving:Connect(__PlasmaRegs.GuardRivalsCallback('Hazard_Removed', WorldESPState.DestroyHazard)))
                 WorldESPState.SetSoundVisualizerEnabled(Toggles.P1S3T1 and Toggles.P1S3T1.Value == true)
                 RivalsRuntimeBridge.BindTripmineAutomation()
             end
 
             function RivalsRuntime.RegisterInputLifecycle()
-                Connections:register('Aimbot_InputBegan', UserInputService.InputBegan:Connect(GuardRivalsCallback('Aimbot_InputBegan', function(input, gameProcessed)
+                Connections:register('Aimbot_InputBegan', UserInputService.InputBegan:Connect(__PlasmaRegs.GuardRivalsCallback('Aimbot_InputBegan', function(input, gameProcessed)
                     if gameProcessed then
                         return
                     end
@@ -45311,7 +45312,7 @@ ErrorReporter.set_game(GameName)
                     end
                 end)))
 
-                Connections:register('Aimbot_InputEnded', UserInputService.InputEnded:Connect(GuardRivalsCallback('Aimbot_InputEnded', function(input)
+                Connections:register('Aimbot_InputEnded', UserInputService.InputEnded:Connect(__PlasmaRegs.GuardRivalsCallback('Aimbot_InputEnded', function(input)
                     if input.UserInputType == Enum.UserInputType.MouseButton1 then
                         AimbotInputState.LeftMouse = false
                     elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
@@ -45319,7 +45320,7 @@ ErrorReporter.set_game(GameName)
                     end
                 end)))
 
-                Connections:register('Aimbot_TouchStarted', UserInputService.TouchStarted:Connect(GuardRivalsCallback('Aimbot_TouchStarted', function(touch, gameProcessed)
+                Connections:register('Aimbot_TouchStarted', UserInputService.TouchStarted:Connect(__PlasmaRegs.GuardRivalsCallback('Aimbot_TouchStarted', function(touch, gameProcessed)
                     if gameProcessed then
                         return
                     end
@@ -45327,7 +45328,7 @@ ErrorReporter.set_game(GameName)
                     AimbotInputState.TouchCount = AimbotInputState.TouchCount + 1
                 end)))
 
-                Connections:register('Aimbot_TouchEnded', UserInputService.TouchEnded:Connect(GuardRivalsCallback('Aimbot_TouchEnded', function()
+                Connections:register('Aimbot_TouchEnded', UserInputService.TouchEnded:Connect(__PlasmaRegs.GuardRivalsCallback('Aimbot_TouchEnded', function()
                     AimbotInputState.TouchCount = math.max(AimbotInputState.TouchCount - 1, 0)
                 end)))
             end
@@ -45362,44 +45363,44 @@ ErrorReporter.set_game(GameName)
             end
 
             function RivalsRuntime.StartLoops()
-                Connections:register('ESP_Render', RunService.RenderStepped:Connect(GuardRivalsCallback('ESP_Render', RivalsRuntimeBridge.UpdateESP)))
-                Connections:register('Throwable_Render', RunService.RenderStepped:Connect(GuardRivalsCallback('Throwable_Render', WorldESPState.UpdateThrowable)))
-                Connections:register('Hazard_Render', RunService.RenderStepped:Connect(GuardRivalsCallback('Hazard_Render', WorldESPState.UpdateHazard)))
-                Connections:register('CombatFeedback_Render', RunService.RenderStepped:Connect(GuardRivalsCallback('CombatFeedback_Render', RivalsRuntimeBridge.CombatFeedback.Update)))
-                Connections:register('ViewmodelVisuals_Render', RunService.RenderStepped:Connect(GuardRivalsCallback('ViewmodelVisuals_Render', RivalsRuntimeBridge.ViewmodelVisuals.Update)))
-                Connections:register('Movement_PreSimulation', RunService.PreSimulation:Connect(GuardRivalsCallback('Movement_PreSimulation', RivalsRuntimeBridge.Movement.Update)))
-                Connections:register('MovementRecorder_PreSimulation', RunService.PreSimulation:Connect(GuardRivalsCallback('MovementRecorder_PreSimulation', RivalsRuntimeBridge.MovementRecorder.Update)))
-                Connections:register('Movement_BlankFlight', RunService.RenderStepped:Connect(GuardRivalsCallback('Movement_BlankFlight', RivalsRuntimeBridge.Movement.BlankFlightVelocity)))
-                Connections:register('AnimationPlayer_Render', RunService.RenderStepped:Connect(GuardRivalsCallback('AnimationPlayer_Render', RivalsRuntimeBridge.AnimationPlayer.Update)))
-                Connections:register('CameraModifiers_Render', RunService.RenderStepped:Connect(GuardRivalsCallback('CameraModifiers_Render', RivalsModsState.UpdateCameraModifiers)))
-                Connections:register('MovementRecorder_Render', RunService.RenderStepped:Connect(GuardRivalsCallback('MovementRecorder_Render', RivalsRuntimeBridge.MovementRecorder.UpdateRender)))
-                Connections:register('Flickbot_Render', RunService.RenderStepped:Connect(GuardRivalsCallback('Flickbot_Render', RivalsRuntimeBridge.UpdateFlickbot)))
-                Connections:register('CameraAim_Render', RunService.RenderStepped:Connect(GuardRivalsCallback('CameraAim_Render', RivalsRuntimeBridge.UpdateCameraAim)))
-                Connections:register('Aimbot_Render', RunService.Heartbeat:Connect(GuardRivalsCallback('Aimbot_Render', RivalsRuntimeBridge.UpdateAimbot)))
-                Connections:register('Ragebot_Heartbeat', RunService.Heartbeat:Connect(GuardRivalsCallback('Ragebot_Heartbeat', RivalsRuntimeBridge.UpdateRagebot)))
-                Connections:register('TripmineAutomation_Heartbeat', RunService.Heartbeat:Connect(GuardRivalsCallback('TripmineAutomation_Heartbeat', RivalsRuntimeBridge.UpdateTripmineAutomation)))
+                Connections:register('ESP_Render', RunService.RenderStepped:Connect(__PlasmaRegs.GuardRivalsCallback('ESP_Render', RivalsRuntimeBridge.UpdateESP)))
+                Connections:register('Throwable_Render', RunService.RenderStepped:Connect(__PlasmaRegs.GuardRivalsCallback('Throwable_Render', WorldESPState.UpdateThrowable)))
+                Connections:register('Hazard_Render', RunService.RenderStepped:Connect(__PlasmaRegs.GuardRivalsCallback('Hazard_Render', WorldESPState.UpdateHazard)))
+                Connections:register('CombatFeedback_Render', RunService.RenderStepped:Connect(__PlasmaRegs.GuardRivalsCallback('CombatFeedback_Render', RivalsRuntimeBridge.CombatFeedback.Update)))
+                Connections:register('ViewmodelVisuals_Render', RunService.RenderStepped:Connect(__PlasmaRegs.GuardRivalsCallback('ViewmodelVisuals_Render', RivalsRuntimeBridge.ViewmodelVisuals.Update)))
+                Connections:register('Movement_PreSimulation', RunService.PreSimulation:Connect(__PlasmaRegs.GuardRivalsCallback('Movement_PreSimulation', RivalsRuntimeBridge.Movement.Update)))
+                Connections:register('MovementRecorder_PreSimulation', RunService.PreSimulation:Connect(__PlasmaRegs.GuardRivalsCallback('MovementRecorder_PreSimulation', RivalsRuntimeBridge.MovementRecorder.Update)))
+                Connections:register('Movement_BlankFlight', RunService.RenderStepped:Connect(__PlasmaRegs.GuardRivalsCallback('Movement_BlankFlight', RivalsRuntimeBridge.Movement.BlankFlightVelocity)))
+                Connections:register('AnimationPlayer_Render', RunService.RenderStepped:Connect(__PlasmaRegs.GuardRivalsCallback('AnimationPlayer_Render', RivalsRuntimeBridge.AnimationPlayer.Update)))
+                Connections:register('CameraModifiers_Render', RunService.RenderStepped:Connect(__PlasmaRegs.GuardRivalsCallback('CameraModifiers_Render', RivalsModsState.UpdateCameraModifiers)))
+                Connections:register('MovementRecorder_Render', RunService.RenderStepped:Connect(__PlasmaRegs.GuardRivalsCallback('MovementRecorder_Render', RivalsRuntimeBridge.MovementRecorder.UpdateRender)))
+                Connections:register('Flickbot_Render', RunService.RenderStepped:Connect(__PlasmaRegs.GuardRivalsCallback('Flickbot_Render', RivalsRuntimeBridge.UpdateFlickbot)))
+                Connections:register('CameraAim_Render', RunService.RenderStepped:Connect(__PlasmaRegs.GuardRivalsCallback('CameraAim_Render', RivalsRuntimeBridge.UpdateCameraAim)))
+                Connections:register('Aimbot_Render', RunService.Heartbeat:Connect(__PlasmaRegs.GuardRivalsCallback('Aimbot_Render', RivalsRuntimeBridge.UpdateAimbot)))
+                Connections:register('Ragebot_Heartbeat', RunService.Heartbeat:Connect(__PlasmaRegs.GuardRivalsCallback('Ragebot_Heartbeat', RivalsRuntimeBridge.UpdateRagebot)))
+                Connections:register('TripmineAutomation_Heartbeat', RunService.Heartbeat:Connect(__PlasmaRegs.GuardRivalsCallback('TripmineAutomation_Heartbeat', RivalsRuntimeBridge.UpdateTripmineAutomation)))
 
                 local AutoQueueRemotes = ReplicatedStorage:FindFirstChild('Remotes')
                 local AutoQueueMatchmaking = AutoQueueRemotes and AutoQueueRemotes:FindFirstChild('Matchmaking')
                 local AutoQueueStatus = AutoQueueMatchmaking and AutoQueueMatchmaking:FindFirstChild('UpdateQueueStatus')
                 if AutoQueueStatus and AutoQueueStatus:IsA('RemoteEvent') then
                     Connections:register('AutoQueue_StatusUpdate',
-                        AutoQueueStatus.OnClientEvent:Connect(GuardRivalsCallback(
+                        AutoQueueStatus.OnClientEvent:Connect(__PlasmaRegs.GuardRivalsCallback(
                             'AutoQueue_StatusUpdate', RivalsRuntimeBridge.HandleAutoQueueStatusUpdate)))
                 end
                 Connections:register('AutoQueue_MatchmadeGameOver',
-                    workspace:GetAttributeChangedSignal('MatchmadeGameOver'):Connect(GuardRivalsCallback(
+                    workspace:GetAttributeChangedSignal('MatchmadeGameOver'):Connect(__PlasmaRegs.GuardRivalsCallback(
                         'AutoQueue_MatchmadeGameOver', RivalsRuntimeBridge.OnAutoQueueMatchmadeGameOverChanged)))
                 Connections:register('AutoQueue_LobbyReturn_Teleport',
-                    game:GetService('TeleportService').LocalPlayerArrivedFromTeleport:Connect(GuardRivalsCallback(
+                    game:GetService('TeleportService').LocalPlayerArrivedFromTeleport:Connect(__PlasmaRegs.GuardRivalsCallback(
                         'AutoQueue_LobbyReturn_Teleport', RivalsRuntimeBridge.OnAutoQueueLobbyReturn)))
                 RivalsRuntimeBridge.CombatFeedback.RefreshBinding()
                 RivalsRuntimeBridge.MovementRecorder.BindRoundSignal()
             end
 
             function RivalsRuntime.RegisterCharacterLifecycle()
-                RefreshLocalPickupHealthObserver()
-                AttachWeaponInfoObservers(LP)
+                __PlasmaRegs.RefreshLocalPickupHealthObserver()
+                __PlasmaRegs.AttachWeaponInfoObservers(LP)
                 RivalsModsState.EnsureHooks()
                 RivalsRuntimeBridge.ApplyRivalsCosmetics()
                 RivalsRuntimeBridge.RegisterAutoRespawnSignals()
@@ -45420,7 +45421,7 @@ ErrorReporter.set_game(GameName)
                             return
                         end
 
-                        local fighter = ResolveLocalFighter()
+                        local fighter = __PlasmaRegs.ResolveLocalFighter()
                         if not fighter then
                             RivalsRuntimeBridge.LogDiagnosticEvent('Spawn', 'Local fighter unavailable after readiness; per-spawn setup aborted')
                             return
@@ -45440,8 +45441,8 @@ ErrorReporter.set_game(GameName)
                             return
                         end
 
-                        RefreshLocalPickupHealthObserver()
-                        AttachWeaponInfoObservers(LP)
+                        __PlasmaRegs.RefreshLocalPickupHealthObserver()
+                        __PlasmaRegs.AttachWeaponInfoObservers(LP)
                         RivalsModsState.EnsureHooks()
                         UpdateRivalsPickupFeatures()
                         RivalsRuntimeBridge.ApplyRivalsCosmetics()
@@ -45452,7 +45453,7 @@ ErrorReporter.set_game(GameName)
                     RivalsRuntimeBridge.RunPickupSpawnSetup()
                 end
 
-                Library:GiveSignal(LP.CharacterAdded:Connect(GuardRivalsCallback('Pickup_CharacterAdded', function(newChar)
+                Library:GiveSignal(LP.CharacterAdded:Connect(__PlasmaRegs.GuardRivalsCallback('Pickup_CharacterAdded', function(newChar)
                     RivalsRuntimeBridge.LogDiagnosticEvent(
                         'CharAdded',
                         'LP.CharacterAdded fired (new: ' .. tostring(newChar and newChar.Name or '<nil>') .. ')'
@@ -45467,7 +45468,7 @@ ErrorReporter.set_game(GameName)
                 -- Config & Setup
                 -- =============================================
 
-                Connections = ConnectionRegistry.new()
+                Connections = __PlasmaRegs.ConnectionRegistry.new()
 
                 local ReconcileLoadedState
                 local RivalsConfigProfiles = {
@@ -45977,8 +45978,8 @@ ErrorReporter.set_game(GameName)
                 -- so re-loading a config must not replay the preset over saved tweaks.
                 SaveManager:SetIgnoreIndexes({ 'P1S32D1', 'P1S26D6', 'P1S14D1' })
 
-                local SharedUI = GameBootstrap.create_standard_shared_ui({
-                    ui_settings = UISettings,
+                local SharedUI = __PlasmaRegs.GameBootstrap.create_standard_shared_ui({
+                    ui_settings = __PlasmaRegs.UISettings,
                     window = Window,
                     library = Library,
                     theme_manager = ThemeManager,
@@ -46020,23 +46021,23 @@ ErrorReporter.set_game(GameName)
                         local loadName = config_name or (shared_ui and shared_ui:resolve_load_config_name()) or 'Legit'
                         RivalsRuntimeBridge.SetRivalsCosmeticsConfigName(loadName)
                         RivalsRuntimeBridge.SetAutoLoadoutConfigName(loadName)
-                        task.defer(GuardRivalsCallback('Cosmetics_LoadSavedSelections', function()
+                        task.defer(__PlasmaRegs.GuardRivalsCallback('Cosmetics_LoadSavedSelections', function()
                             RivalsRuntimeBridge.LoadSavedRivalsCosmeticsSelections()
                             RivalsRuntimeBridge.RefreshRivalsCosmetics()
                             RivalsRuntimeBridge.ApplyRivalsCosmetics()
                         end))
-                        task.defer(GuardRivalsCallback('AutoLoadout_LoadSavedProfiles', RivalsRuntimeBridge.LoadAutoLoadoutProfiles))
+                        task.defer(__PlasmaRegs.GuardRivalsCallback('AutoLoadout_LoadSavedProfiles', RivalsRuntimeBridge.LoadAutoLoadoutProfiles))
                     end,
                     on_load_default = function(shared_ui, config_name)
                         local loadName = config_name or (shared_ui and shared_ui:resolve_save_config_name()) or 'Legit'
                         RivalsRuntimeBridge.SetRivalsCosmeticsConfigName(loadName)
                         RivalsRuntimeBridge.SetAutoLoadoutConfigName(loadName)
-                        task.defer(GuardRivalsCallback('Cosmetics_LoadDefaultSelections', function()
+                        task.defer(__PlasmaRegs.GuardRivalsCallback('Cosmetics_LoadDefaultSelections', function()
                             RivalsRuntimeBridge.LoadSavedRivalsCosmeticsSelections()
                             RivalsRuntimeBridge.RefreshRivalsCosmetics()
                             RivalsRuntimeBridge.ApplyRivalsCosmetics()
                         end))
-                        task.defer(GuardRivalsCallback('AutoLoadout_LoadDefaultProfiles', RivalsRuntimeBridge.LoadAutoLoadoutProfiles))
+                        task.defer(__PlasmaRegs.GuardRivalsCallback('AutoLoadout_LoadDefaultProfiles', RivalsRuntimeBridge.LoadAutoLoadoutProfiles))
                     end,
                     reset_config_to_default = function(shared_ui, config_name)
                         return RivalsConfigProfiles.WriteDefault(config_name)
@@ -46051,7 +46052,7 @@ ErrorReporter.set_game(GameName)
                 RivalsRuntimeBridge.SetRivalsCosmeticsConfigName(initialRivalsConfigName)
                 RivalsRuntimeBridge.SetAutoLoadoutConfigName(initialRivalsConfigName)
                 ReconcileLoadedState = function()
-                    RefreshEspRenderSettings()
+                    __PlasmaRegs.RefreshEspRenderSettings()
                     RivalsModsState.EnsureHooks()
                     RivalsRuntimeBridge.WorldVisuals.RefreshAll()
                     RivalsRuntimeBridge.ViewmodelVisuals.RefreshAll()
@@ -46064,7 +46065,7 @@ ErrorReporter.set_game(GameName)
                     RivalsRuntimeBridge.ApplyRivalsCosmetics()
                 end
 
-                GameBootstrap.prepare_setup({
+                __PlasmaRegs.GameBootstrap.prepare_setup({
                     save_manager = SaveManager,
                     script_paths = ScriptPaths,
                     current_config_name = 'RIVALS',
@@ -46077,9 +46078,9 @@ ErrorReporter.set_game(GameName)
                     end,
                 })
                 RivalsRuntimeBridge.LoadSavedRivalsCosmeticsSelections()
-                task.defer(GuardRivalsCallback('AutoLoadout_LoadInitialProfiles', RivalsRuntimeBridge.LoadAutoLoadoutProfiles))
-                EnsureEspRenderSettingsTracking()
-                RefreshEspRenderSettings()
+                task.defer(__PlasmaRegs.GuardRivalsCallback('AutoLoadout_LoadInitialProfiles', RivalsRuntimeBridge.LoadAutoLoadoutProfiles))
+                __PlasmaRegs.EnsureEspRenderSettingsTracking()
+                __PlasmaRegs.RefreshEspRenderSettings()
                 RivalsRuntimeBridge.WorldVisuals.RefreshAll()
                 RivalsRuntimeBridge.ViewmodelVisuals.RefreshAll()
                 RivalsRuntimeBridge.NativeRemovals.RefreshAll()
@@ -46092,7 +46093,7 @@ ErrorReporter.set_game(GameName)
                 -- Lifecycle
                 -- =============================================
 
-                Library:OnUnload(GuardRivalsCallback('Runtime_Unload', function()
+                Library:OnUnload(__PlasmaRegs.GuardRivalsCallback('Runtime_Unload', function()
                     RivalsRuntime.ResetState()
                     Connections:disconnect_all()
                 end))
@@ -46112,8 +46113,8 @@ ErrorReporter.set_game(GameName)
                 SharedUI:notify_loaded(5)
             end
 
-            if GuardRivalsCallback('EnumLibrary_StartupBarrier', function()
-                local enumLibrary = ResolveEnumLibrary()
+            if __PlasmaRegs.GuardRivalsCallback('EnumLibrary_StartupBarrier', function()
+                local enumLibrary = __PlasmaRegs.ResolveEnumLibrary()
                 if not enumLibrary then
                     error('EnumLibrary is unavailable')
                 end
@@ -46138,7 +46139,7 @@ ErrorReporter.set_game(GameName)
                                 executorName = name
                             end
                         end
-                        TryShowRivalsRuntimeIssueNotification('RIVALS isn\'t supported on ' .. executorName .. '.')
+                        __PlasmaRegs.TryShowRivalsRuntimeIssueNotification('RIVALS isn\'t supported on ' .. executorName .. '.')
                         return false
                     end
 
